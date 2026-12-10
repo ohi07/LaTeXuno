@@ -28,7 +28,7 @@ async function open(name){await save();if(!/\.(tex|bib|sty|cls|txt|md|csv|bst|de
 async function switchProject(name){await save();project=name;file="";editor.value="";changed(false);names=[];renderFiles();$("entry").replaceChildren();editor.disabled=true;$("filename").textContent="No file open";$("pdf").hidden=true;$("pdf").removeAttribute("src");$("pdfLink").removeAttribute("href");$("empty").hidden=false;if(project){await list();if($("entry").value)await open($("entry").value);}}
 async function projects(select){const names=await api("/api/projects");$("projects").replaceChildren(new Option("Select project",""),...names.map(n=>new Option(n,n)));$("projects").value=select||names[0]||"";if($("projects").value)await switchProject($("projects").value);}
 $("projects").onchange=()=>{const next=$("projects").value;run(async()=>{try{await switchProject(next);}finally{$("projects").value=project;}});};
-$("create").onclick=()=>run(async()=>{const name=prompt("Project name");if(!name)return;await save();await api("/api/create",{project:name});await projects(name);});
+$("create").onclick=()=>run(async()=>{if(!await dialog("projectDialog"))return;const name=$("projectName").value.trim();if(!name)return;await save();await api("/api/create",{project:name,template:$("template").value});await projects(name);});
 $("newfile").onclick=()=>run(async()=>{if(!project)throw Error("Create a project first");const name=prompt("File path, e.g. sections/method.tex");if(!name)return;await save();if((await api("/api/files")).includes(name))throw Error("File already exists");await api("/api/save",{file:name,text:""});await open(name);});
 editor.oninput=()=>changed(true);
 window.addEventListener("beforeunload",e=>{if(dirty){e.preventDefault();e.returnValue="";}});
@@ -52,4 +52,18 @@ if(localStorage.getItem("latexuno-theme")==="light")document.body.classList.add(
 $("tableBuilder").onclick=()=>run(async()=>{if(!file)return;if(!await dialog("tableDialog"))return;const rows=$("tableData").value.trim().split(/\r?\n/).map(r=>r.split("\t"));if(!rows[0][0]||rows.some(r=>r.length!==rows[0].length))throw Error("Enter a rectangular tab-separated table");insert("\\begin{tabular}{"+"l".repeat(rows[0].length)+"}\n"+rows.map(r=>r.map(escapeTex).join(" & ")+" \\\\").join("\n")+"\n\\end{tabular}\n");});
 $("image").onchange=e=>{const f=e.target.files[0];if(f)run(()=>upload(f));e.target.value="";};
 $("drop").ondragover=e=>e.preventDefault();$("drop").ondrop=e=>{e.preventDefault();const f=e.dataTransfer.files[0];if(f)run(()=>upload(f));};
+let citations=[];
+function showCitations(){const list=$("citationList");list.replaceChildren();for(const c of citations.filter(c=>c.key.toLowerCase().includes($("citationSearch").value.toLowerCase()))){const b=document.createElement("button");b.textContent=c.key+" · "+c.file;b.onclick=()=>{if(!file?.endsWith(".tex")){$("refsStatus").textContent="Open a TeX file before inserting citations";return;}$("refsDialog").close();insert("\\cite{"+c.key+"}");};list.append(b);}}
+async function loadCitations(){citations=await api("/api/citations");showCitations();}
+$("references").onclick=()=>run(async()=>{if(!project)throw Error("Choose a project");await save();await loadCitations();$("refsDialog").showModal();});
+$("citationSearch").oninput=showCitations;
+$("importBib").onclick=()=>$("bibFile").click();
+$("bibFile").onchange=e=>{const f=e.target.files[0];e.target.value="";if(f)run(async()=>{try{if(f.size>5_000_000)throw Error("BibTeX file exceeds 5 MB");await save();await api("/api/bib-import",{name:f.name,text:await f.text()});await list();await loadCitations();$("refsStatus").textContent="Imported "+f.name+"; include it with a bibliography command.";}catch(e){$("refsStatus").textContent=e.message;}});};
+$("closeRefs").onclick=()=>$("refsDialog").close();
+$("lookup").onclick=()=>run(async()=>{if(!confirm("Send this DOI to Crossref? No document text is sent."))return;$("refsStatus").textContent="Looking up DOI…";try{const d=await api("/api/doi",{doi:$("doi").value});$("bib").value=d.bib;$("refsStatus").textContent="Review metadata before adding.";}catch(e){$("refsStatus").textContent=e.message;}});
+$("addRef").onclick=()=>run(async()=>{try{await save();const d=await api("/api/reference",{bib:$("bib").value});if(file==="references.bib")await open(file);await list();await loadCitations();$("refsStatus").textContent="Added "+d.key;}catch(e){$("refsStatus").textContent=e.message;}});
+async function loadHistory(){const items=await api("/api/history");$("historyList").replaceChildren();for(const h of items){const p=document.createElement("p");p.textContent=h.id+" · "+h.date+" · "+h.message;$("historyList").append(p);}}
+$("history").onclick=()=>run(async()=>{if(!project)throw Error("Choose a project");await save();await loadHistory();$("historyDialog").showModal();});
+$("snapshot").onclick=()=>run(async()=>{try{await save();const d=await api("/api/snapshot",{message:$("snapshotMessage").value});await loadHistory();$("historyStatus").textContent=d.changed?"Snapshot created":"No changes since last snapshot";}catch(e){$("historyStatus").textContent=e.message;}});
+$("closeHistory").onclick=()=>$("historyDialog").close();
 run(()=>projects());

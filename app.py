@@ -15,6 +15,7 @@ import tempfile
 import threading
 import webbrowser
 import zipfile
+import research
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlsplit, parse_qs
 
@@ -154,6 +155,14 @@ class Handler(BaseHTTPRequestHandler):
                 if u.path == "/api/projects":
                     return self.send(sorted(x.name for x in ROOT.iterdir() if x.is_dir() and not x.is_symlink()))
                 p = project(q["project"])
+                if u.path == "/api/citations":
+                    result = []
+                    for name in files(p):
+                        if name.lower().endswith(".bib"):
+                            result.extend(dict(entry, file=name) for entry in research.entries(safe(p,name).read_text(encoding="utf-8")))
+                    return self.send(result)
+                if u.path == "/api/history":
+                    return self.send(research.history(p))
                 if u.path == "/api/files":
                     return self.send(files(p))
                 if u.path == "/api/file":
@@ -171,7 +180,7 @@ class Handler(BaseHTTPRequestHandler):
                             z.write(safe(p,name),name)
                     return self.send(buf.getvalue(),"application/zip",download=p.name+".zip")
             raise ValueError("Unknown endpoint")
-        except (ValueError, KeyError, OSError) as e:
+        except (ValueError, KeyError, OSError, subprocess.TimeoutExpired) as e:
             self.send({"error":str(e)},status=400)
 
     def do_POST(self):
@@ -188,13 +197,45 @@ class Handler(BaseHTTPRequestHandler):
                     if "/" in name:
                         raise ValueError("Use a single project name")
                     p = safe(ROOT,name)
+                    source = research.template(b["template"]) if b.get("template") else START
                     p.mkdir()
-                    (p/"main.tex").write_text(START,encoding="utf-8")
+                    (p/"main.tex").write_text(source,encoding="utf-8")
+                    if b.get("template"):
+                        (p/"references.bib").write_text("% Add references here\n",encoding="utf-8")
                     (p/"figures").mkdir()
                     return self.send({"ok":True})
                 if self.path == "/api/import":
                     return self.send(import_zip(b["project"], base64.b64decode(b["data"], validate=True)))
                 p = project(b["project"])
+                if self.path == "/api/doi":
+                    return self.send({"bib":research.lookup_doi(b["doi"])})
+                if self.path == "/api/bib-import":
+                    name = b["name"]
+                    f = safe(p,name)
+                    if "/" in name or f.suffix.lower() != ".bib" or f.exists():
+                        raise ValueError("Choose a new .bib filename")
+                    content = b["text"]
+                    if not research.entries(content):
+                        raise ValueError("No supported citation entries found")
+                    atomic_write(f,content.encode("utf-8"))
+                    return self.send({"ok":True})
+                if self.path == "/api/reference":
+                    content = b["bib"]
+                    new = research.entries(content)
+                    if len(new) != 1:
+                        raise ValueError("Enter exactly one BibTeX entry")
+                    existing = set()
+                    for name in files(p):
+                        if name.lower().endswith(".bib"):
+                            existing.update(e["key"] for e in research.entries(safe(p,name).read_text(encoding="utf-8")))
+                    if new[0]["key"] in existing:
+                        raise ValueError("Citation key already exists; edit the key")
+                    f = safe(p,"references.bib")
+                    old = f.read_text(encoding="utf-8") if f.exists() else ""
+                    atomic_write(f,(old.rstrip()+"\n\n"+content.strip()+"\n").encode("utf-8"))
+                    return self.send(new[0])
+                if self.path == "/api/snapshot":
+                    return self.send(research.snapshot(p,files(p),b.get("message","")))
                 if self.path == "/api/save":
                     f = safe(p,b["file"])
                     if f.suffix.lower() not in TEXT or any(x=="build" for x in f.relative_to(p).parts):
@@ -214,7 +255,7 @@ class Handler(BaseHTTPRequestHandler):
                 if self.path == "/api/compile":
                     return self.send(compile_project(p, b.get("entry", "main.tex")))
             raise ValueError("Unknown endpoint")
-        except (ValueError, KeyError, OSError, TypeError, zipfile.BadZipFile, RuntimeError) as e:
+        except (ValueError, KeyError, OSError, TypeError, zipfile.BadZipFile, RuntimeError, subprocess.TimeoutExpired) as e:
             self.send({"error":str(e)},status=400)
 
 def main():

@@ -2,7 +2,7 @@
 
 **Write freely. Research without limits.**
 
-An independent, open-source, local-first LaTeX workspace. Early development prototype (v0.2.0-alpha).
+An independent, open-source, local-first LaTeX workspace. Early development prototype (v0.3.0-alpha).
 
 ## Quick start
 
@@ -30,6 +30,13 @@ No pip dependencies, account, cloud service or API key needed. Projects are save
 - Autosave after a short pause, syntax coloring, outline, file search, line/column indicator, dark/light themes.
 - Configure figure caption, width and placement; paste spreadsheet cells into a visual table builder.
 
+## Research workflow (v0.3)
+
+- Choose a research article, report, thesis or lecture notes starter when creating a project.
+- Open References to search citation keys, insert citations, paste a BibTeX entry or import a .bib file exported from Zotero or another reference manager. Templates include references.bib; for other files add the corresponding bibliography command.
+- Optional DOI lookup sends only the entered DOI to Crossref after confirmation. Metadata should be reviewed before adding. Offline editing remains available.
+- Create named local Git snapshots from History (requires Git). Snapshots are stored in .latexuno-history inside the project; no remote push, automatic restore or history export is provided.
+
 ## Important limitations
 
 This is a trusted-local-project prototype, not a production server. Do not expose it to the network or compile untrusted projects. Shell escape is disabled and builds run in temporary directories, but this is **not** an operating-system sandbox. Compilation currently has a 120-second safety timeout. Browser PDF support is required. Only listed source/asset file types are included in builds or exports. Autosave is debounced; wait for the Saved indicator before closing. Unsupported archive files are reported and skipped.
@@ -43,7 +50,7 @@ python -m unittest discover -s tests -v
 ## Roadmap
 
 - v0.2: initial syntax coloring, autosave, ZIP import, entrypoint selection, figure controls and spreadsheet paste. Rich autocomplete and full visual table editing remain future enhancements.
-- v0.3: bibliography and Zotero integration, SyncTeX, Git and compiler selection.
+- v0.3: reference library, DOI lookup, BibTeX import, templates and local Git snapshots. Direct Zotero sync, SyncTeX and alternate compiler engines remain future work.
 - v0.4: desktop packaging, accessible themes and cross-platform CI.
 - Later: sandboxed compilation, optional self-hosted collaboration and local AI.
 
