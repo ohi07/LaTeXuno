@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.1-alpha
+- Cancelable build processes and clickable TeX diagnostics.
+- Local prerequisite checker and packaging instructions.
+
 ## 0.4.0-alpha
 - Experimental native desktop launcher, optional dependencies and packaging script.
 - Compiler discovery and pdfLaTeX/XeLaTeX/LuaLaTeX selection.

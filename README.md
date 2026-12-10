@@ -2,7 +2,7 @@
 
 **Write freely. Research without limits.**
 
-An independent, open-source, local-first LaTeX workspace. Early development prototype (v0.4.0-alpha).
+An independent, open-source, local-first LaTeX workspace. Early development prototype (v0.4.1-alpha).
 
 ## Quick start
 
@@ -42,6 +42,8 @@ No pip dependencies, account, cloud service or API key needed. Projects are save
 Install optional dependencies with `python -m pip install -r requirements-desktop.txt`, then run `python desktop.py`. Linux may require a supported system WebKit/Qt backend; Windows needs WebView2 for the modern renderer. Native PDF viewing and ZIP downloads depend on the platform webview; browser mode remains available via app.py.
 
 To build on your target OS, install PyInstaller (`python -m pip install pyinstaller`) and run `python build_desktop.py`. The output is a one-folder application in dist/LaTeXuno (not an installer). TeX and Git remain external prerequisites. Packages are not yet signed or published.
+
+Use Cancel build to stop active compilation; file-and-line diagnostics can be clicked to select the relevant source line. Run `python packaging/verify.py` to check prerequisites. See packaging/README.md for native build instructions.
 
 The compiler selector detects installed pdfLaTeX, XeLaTeX and LuaLaTeX and uses latexmk. Detection does not guarantee a complete TeX installation.
 

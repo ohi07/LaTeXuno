@@ -18,6 +18,7 @@ import threading
 import webbrowser
 import zipfile
 import research
+import builds
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlsplit, parse_qs
 
@@ -103,7 +104,7 @@ ENGINES = {"pdflatex": ("-pdf", "-pdflatex"), "xelatex": ("-xelatex", "-xelatex"
 def compiler_status():
     return {"latexmk": bool(shutil.which("latexmk")), "engines": {name: bool(shutil.which(name)) for name in ENGINES}}
 
-def compile_project(p, entry="main.tex", compiler="pdflatex"):
+def compile_project(p, entry="main.tex", compiler="pdflatex", cancel_event=None):
     if compiler not in ENGINES:
         raise ValueError("Unsupported compiler")
     if not shutil.which(compiler):
@@ -118,21 +119,21 @@ def compile_project(p, entry="main.tex", compiler="pdflatex"):
     # Build in a temporary copy; this is NOT a security sandbox.
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp)
-        for name in files(p):
-            dst = safe(work, name)
-            dst.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(safe(p, name), dst)
+        with LOCK:
+            for name in files(p):
+                dst = safe(work, name)
+                dst.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(safe(p, name), dst)
         env = dict(os.environ, openin_any="p", openout_any="p")
-        try:
-            result = subprocess.run([engine, "-norc", mode, option+"="+compiler+" -no-shell-escape %O %S", "-interaction=nonstopmode", "-halt-on-error", "-file-line-error", "-jobname=latexuno-output", "./"+entry], cwd=work, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=120)
-            log = result.stdout.decode(errors="replace")[-24000:]
-        except subprocess.TimeoutExpired:
-            return {"ok": False, "log": "Compilation exceeded the 120-second safety timeout."}
-        if result.returncode == 0 and (work / "latexuno-output.pdf").is_file():
-            out = p / ".preview.pdf"
-            atomic_write(out, (work / "latexuno-output.pdf").read_bytes())
-            return {"ok": True, "log": log}
-        return {"ok": False, "log": log}
+        code, output, reason = builds.execute([engine, "-norc", mode, option+"="+compiler+" -no-shell-escape %O %S", "-interaction=nonstopmode", "-halt-on-error", "-file-line-error", "-jobname=latexuno-output", "./"+entry], work, env, cancel_event)
+        log = output.decode(errors="replace")[-24000:]
+        result = {"ok":False,"log":log,"diagnostics":builds.diagnostics(log),"cancelled":reason=="cancelled"}
+        if reason != "finished":
+            result["log"] += "\nBuild cancelled." if reason=="cancelled" else "\nBuild exceeded 120-second safety timeout."
+        elif code == 0 and (work / "latexuno-output.pdf").is_file():
+            atomic_write(p / ".preview.pdf", (work / "latexuno-output.pdf").read_bytes())
+            result["ok"] = True
+        return result
 
 class Handler(BaseHTTPRequestHandler):
     def send(self, data, kind="application/json", status=200, download=None):
@@ -205,6 +206,15 @@ class Handler(BaseHTTPRequestHandler):
             if not 0 < size <= 30_000_000:
                 raise ValueError("Request too large or empty")
             b = json.loads(self.rfile.read(size))
+            if self.path == "/api/cancel":
+                return self.send({"ok":builds.cancel(project(b["project"]))})
+            if self.path == "/api/compile":
+                p = project(b["project"])
+                event = builds.reserve(p)
+                try:
+                    return self.send(compile_project(p,b.get("entry","main.tex"),b.get("compiler","pdflatex"),event))
+                finally:
+                    builds.release(p)
             with LOCK:
                 if self.path == "/api/create":
                     name = b["project"]
@@ -266,8 +276,6 @@ class Handler(BaseHTTPRequestHandler):
                     with f.open("xb") as out:
                         out.write(data)
                     return self.send({"file":f.relative_to(p).as_posix()})
-                if self.path == "/api/compile":
-                    return self.send(compile_project(p, b.get("entry", "main.tex"), b.get("compiler", "pdflatex")))
             raise ValueError("Unknown endpoint")
         except (ValueError, KeyError, OSError, TypeError, zipfile.BadZipFile, RuntimeError, subprocess.TimeoutExpired) as e:
             self.send({"error":str(e)},status=400)
