@@ -2,6 +2,8 @@ import tempfile
 import unittest
 from pathlib import Path
 import shutil
+import io
+import zipfile
 import app
 
 class WorkspaceTests(unittest.TestCase):
@@ -20,6 +22,37 @@ class WorkspaceTests(unittest.TestCase):
             (p/"secret.exe").touch()
             (p/".preview.pdf").touch()
             self.assertEqual(app.files(p),["main.tex"])
+
+    def test_zip_import_and_traversal(self):
+        with tempfile.TemporaryDirectory() as t:
+            old = app.ROOT
+            app.ROOT = Path(t)
+            try:
+                data = io.BytesIO()
+                with zipfile.ZipFile(data, "w") as z:
+                    z.writestr("paper.tex", app.START)
+                    z.writestr("figures/test.png", b"test")
+                    z.writestr("build.log", "ignored")
+                result = app.import_zip("Imported", data.getvalue())
+                self.assertEqual(result["skipped"], ["build.log"])
+                self.assertEqual(app.files(app.ROOT/"Imported"), ["figures/test.png", "paper.tex"])
+                evil = io.BytesIO()
+                with zipfile.ZipFile(evil, "w") as z:
+                    z.writestr("../escape.tex", "bad")
+                with self.assertRaises(ValueError):
+                    app.import_zip("Rejected", evil.getvalue())
+                self.assertFalse((app.ROOT/"Rejected").exists())
+            finally:
+                app.ROOT = old
+
+    @unittest.skipUnless(shutil.which("latexmk") and shutil.which("pdflatex"),"TeX tools not available")
+    def test_custom_entrypoint(self):
+        with tempfile.TemporaryDirectory() as t:
+            p=Path(t)
+            (p/"paper.tex").write_text(app.START)
+            result=app.compile_project(p,"paper.tex")
+            self.assertTrue(result["ok"],result["log"])
+            self.assertTrue((p/".preview.pdf").exists())
 
     @unittest.skipUnless(shutil.which("latexmk") and shutil.which("pdflatex"),"TeX tools not available")
     def test_real_compile(self):

@@ -8,6 +8,7 @@ import os
 from pathlib import Path
 import re
 import secrets
+import stat
 import shutil
 import subprocess
 import tempfile
@@ -21,7 +22,7 @@ ROOT = Path.home() / "LaTeXuno"
 WEB = Path(__file__).parent / "web"
 TOKEN = secrets.token_urlsafe(32)
 LOCK = threading.RLock()
-TEXT = {".tex", ".bib", ".sty", ".cls", ".txt", ".md", ".csv"}
+TEXT = {".tex", ".bib", ".sty", ".cls", ".txt", ".md", ".csv", ".bst", ".def", ".cfg", ".dat", ".tikz", ".ltx"}
 IMAGES = {".png", ".jpg", ".jpeg", ".pdf"}
 START = r"""\documentclass{article}
 \usepackage{graphicx}
@@ -52,9 +53,52 @@ def project(name):
 def files(p):
     return sorted(x.relative_to(p).as_posix() for x in p.rglob("*") if x.is_file() and not x.is_symlink() and x.suffix.lower() in TEXT | IMAGES and not any(part.startswith(".") or part == "build" for part in x.relative_to(p).parts))
 
-def compile_project(p):
-    if not (p / "main.tex").is_file():
-        raise ValueError("main.tex is missing")
+def atomic_write(path, data):
+    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as f:
+        tmp = Path(f.name)
+        f.write(data)
+    try:
+        os.replace(tmp, path)
+    finally:
+        tmp.unlink(missing_ok=True)
+
+def import_zip(name, data):
+    dest = safe(ROOT, name)
+    if "/" in name or dest.exists():
+        raise ValueError("Choose a new, single project name")
+    with zipfile.ZipFile(io.BytesIO(data)) as z:
+        entries = z.infolist()
+        if len(entries) > 2000 or sum(x.file_size for x in entries) > 100_000_000:
+            raise ValueError("Archive exceeds import safety limits")
+        with tempfile.TemporaryDirectory(dir=ROOT) as temp:
+            staging = Path(temp) / "project"
+            staging.mkdir()
+            seen = set()
+            skipped = []
+            for entry in entries:
+                path = safe(staging, entry.filename.rstrip("/"))
+                if stat.S_ISLNK(entry.external_attr >> 16):
+                    raise ValueError("Symbolic links are not supported")
+                if entry.is_dir():
+                    continue
+                if path.suffix.lower() not in TEXT | IMAGES:
+                    skipped.append(entry.filename)
+                    continue
+                key = entry.filename.casefold()
+                if key in seen:
+                    raise ValueError("Duplicate archive path")
+                seen.add(key)
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(z.read(entry))
+            if not any(x.endswith(".tex") for x in files(staging)):
+                raise ValueError("Archive contains no supported TeX files")
+            staging.rename(dest)
+    return {"ok": True, "skipped": skipped}
+
+def compile_project(p, entry="main.tex"):
+    source = safe(p, entry)
+    if source.suffix.lower() != ".tex" or not source.is_file():
+        raise ValueError("Select an existing TeX entrypoint")
     engine = shutil.which("latexmk")
     if not engine:
         raise ValueError("Install TeX Live or MiKTeX with latexmk and Perl; restart LaTeXuno.")
@@ -67,13 +111,13 @@ def compile_project(p):
             shutil.copyfile(safe(p, name), dst)
         env = dict(os.environ, openin_any="p", openout_any="p")
         try:
-            result = subprocess.run([engine, "-norc", "-pdf", "-pdflatex=pdflatex -no-shell-escape %O %S", "-interaction=nonstopmode", "-halt-on-error", "-file-line-error", "main.tex"], cwd=work, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=120)
+            result = subprocess.run([engine, "-norc", "-pdf", "-pdflatex=pdflatex -no-shell-escape %O %S", "-interaction=nonstopmode", "-halt-on-error", "-file-line-error", "-jobname=latexuno-output", "./"+entry], cwd=work, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=120)
             log = result.stdout.decode(errors="replace")[-24000:]
         except subprocess.TimeoutExpired:
             return {"ok": False, "log": "Compilation exceeded the 120-second safety timeout."}
-        if result.returncode == 0 and (work / "main.pdf").is_file():
+        if result.returncode == 0 and (work / "latexuno-output.pdf").is_file():
             out = p / ".preview.pdf"
-            out.write_bytes((work / "main.pdf").read_bytes())
+            atomic_write(out, (work / "latexuno-output.pdf").read_bytes())
             return {"ok": True, "log": log}
         return {"ok": False, "log": log}
 
@@ -148,13 +192,15 @@ class Handler(BaseHTTPRequestHandler):
                     (p/"main.tex").write_text(START,encoding="utf-8")
                     (p/"figures").mkdir()
                     return self.send({"ok":True})
+                if self.path == "/api/import":
+                    return self.send(import_zip(b["project"], base64.b64decode(b["data"], validate=True)))
                 p = project(b["project"])
                 if self.path == "/api/save":
                     f = safe(p,b["file"])
                     if f.suffix.lower() not in TEXT or any(x=="build" for x in f.relative_to(p).parts):
                         raise ValueError("Unsupported text file")
                     f.parent.mkdir(parents=True,exist_ok=True)
-                    f.write_text(b["text"],encoding="utf-8")
+                    atomic_write(f, b["text"].encode("utf-8"))
                     return self.send({"ok":True})
                 if self.path == "/api/image":
                     f = safe(p,"figures/"+b["name"])
@@ -166,9 +212,9 @@ class Handler(BaseHTTPRequestHandler):
                         out.write(data)
                     return self.send({"file":f.relative_to(p).as_posix()})
                 if self.path == "/api/compile":
-                    return self.send(compile_project(p))
+                    return self.send(compile_project(p, b.get("entry", "main.tex")))
             raise ValueError("Unknown endpoint")
-        except (ValueError, KeyError, OSError, TypeError) as e:
+        except (ValueError, KeyError, OSError, TypeError, zipfile.BadZipFile, RuntimeError) as e:
             self.send({"error":str(e)},status=400)
 
 def main():

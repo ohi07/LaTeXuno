@@ -2,7 +2,7 @@
 
 **Write freely. Research without limits.**
 
-An independent, open-source, local-first LaTeX workspace. Early development prototype (v0.1.0-alpha).
+An independent, open-source, local-first LaTeX workspace. Early development prototype (v0.2.0-alpha).
 
 ## Quick start
 
@@ -25,11 +25,14 @@ No pip dependencies, account, cloud service or API key needed. Projects are save
 - Drag/drop PNG, JPEG and PDF figures; generate figure markup at the cursor.
 - Insert section, bold, equation and table snippets.
 - Compile main.tex locally with latexmk and pdfLaTeX, inspect build logs and preview the real PDF.
-- Export source projects as ZIP archives.
+- Import and export source project ZIP archives (21 MB compressed upload limit; 100 MB expanded limit).
+- Select a TeX compilation entrypoint.
+- Autosave after a short pause, syntax coloring, outline, file search, line/column indicator, dark/light themes.
+- Configure figure caption, width and placement; paste spreadsheet cells into a visual table builder.
 
 ## Important limitations
 
-This is a trusted-local-project prototype, not a production server. Do not expose it to the network or compile untrusted projects. Shell escape is disabled and builds run in temporary directories, but this is **not** an operating-system sandbox. Compilation currently has a 120-second safety timeout. Browser PDF support is required. Only listed source/asset file types are included in builds or exports. Save before closing; autosave is not yet implemented.
+This is a trusted-local-project prototype, not a production server. Do not expose it to the network or compile untrusted projects. Shell escape is disabled and builds run in temporary directories, but this is **not** an operating-system sandbox. Compilation currently has a 120-second safety timeout. Browser PDF support is required. Only listed source/asset file types are included in builds or exports. Autosave is debounced; wait for the Saved indicator before closing. Unsupported archive files are reported and skipped.
 
 ## Development
 
@@ -39,7 +42,7 @@ python -m unittest discover -s tests -v
 
 ## Roadmap
 
-- v0.2: rich syntax editor, autosave, ZIP import, project entrypoint selection, figure controls and visual tables.
+- v0.2: initial syntax coloring, autosave, ZIP import, entrypoint selection, figure controls and spreadsheet paste. Rich autocomplete and full visual table editing remain future enhancements.
 - v0.3: bibliography and Zotero integration, SyncTeX, Git and compiler selection.
 - v0.4: desktop packaging, accessible themes and cross-platform CI.
 - Later: sandboxed compilation, optional self-hosted collaboration and local AI.
