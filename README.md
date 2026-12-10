@@ -2,7 +2,7 @@
 
 **Write freely. Research without limits.**
 
-An independent, open-source, local-first LaTeX workspace. Early development prototype (v0.3.0-alpha).
+An independent, open-source, local-first LaTeX workspace. Early development prototype (v0.4.0-alpha).
 
 ## Quick start
 
@@ -37,6 +37,14 @@ No pip dependencies, account, cloud service or API key needed. Projects are save
 - Optional DOI lookup sends only the entered DOI to Crossref after confirmation. Metadata should be reviewed before adding. Offline editing remains available.
 - Create named local Git snapshots from History (requires Git). Snapshots are stored in .latexuno-history inside the project; no remote push, automatic restore or history export is provided.
 
+## Experimental desktop mode
+
+Install optional dependencies with `python -m pip install -r requirements-desktop.txt`, then run `python desktop.py`. Linux may require a supported system WebKit/Qt backend; Windows needs WebView2 for the modern renderer. Native PDF viewing and ZIP downloads depend on the platform webview; browser mode remains available via app.py.
+
+To build on your target OS, install PyInstaller (`python -m pip install pyinstaller`) and run `python build_desktop.py`. The output is a one-folder application in dist/LaTeXuno (not an installer). TeX and Git remain external prerequisites. Packages are not yet signed or published.
+
+The compiler selector detects installed pdfLaTeX, XeLaTeX and LuaLaTeX and uses latexmk. Detection does not guarantee a complete TeX installation.
+
 ## Important limitations
 
 This is a trusted-local-project prototype, not a production server. Do not expose it to the network or compile untrusted projects. Shell escape is disabled and builds run in temporary directories, but this is **not** an operating-system sandbox. Compilation currently has a 120-second safety timeout. Browser PDF support is required. Only listed source/asset file types are included in builds or exports. Autosave is debounced; wait for the Saved indicator before closing. Unsupported archive files are reported and skipped.
@@ -56,6 +64,10 @@ python -m unittest discover -s tests -v
 
 Contributions welcome. Please report reproducible bugs with OS, Python and TeX versions and a minimal non-sensitive example.
 
+## Maintainer
+
+Founded and maintained by Abdur Rahman Ohi (GitHub: ohi07).
+
 ## License
 
-Apache-2.0. Third-party tools retain their own licenses.
+Apache-2.0. See NOTICE for attribution. Third-party tools retain their own licenses.

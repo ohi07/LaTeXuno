@@ -1,3 +1,5 @@
+# Copyright 2026 Abdur Rahman Ohi
+# SPDX-License-Identifier: Apache-2.0
 import tempfile
 import unittest
 from pathlib import Path
@@ -7,6 +9,12 @@ import zipfile
 import app
 
 class WorkspaceTests(unittest.TestCase):
+    def test_compiler_detection_and_validation(self):
+        self.assertEqual(set(app.compiler_status()["engines"]), {"pdflatex", "xelatex", "lualatex"})
+        with tempfile.TemporaryDirectory() as t:
+            with self.assertRaises(ValueError):
+                app.compile_project(Path(t), compiler="unknown")
+
     def test_path(self):
         with tempfile.TemporaryDirectory() as t:
             p=Path(t)

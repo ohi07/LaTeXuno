@@ -1,3 +1,5 @@
+# Copyright 2026 Abdur Rahman Ohi
+# SPDX-License-Identifier: Apache-2.0
 """LaTeXuno local development server. Only compile projects you trust."""
 import argparse
 import base64
@@ -96,7 +98,17 @@ def import_zip(name, data):
             staging.rename(dest)
     return {"ok": True, "skipped": skipped}
 
-def compile_project(p, entry="main.tex"):
+ENGINES = {"pdflatex": ("-pdf", "-pdflatex"), "xelatex": ("-xelatex", "-xelatex"), "lualatex": ("-lualatex", "-lualatex")}
+
+def compiler_status():
+    return {"latexmk": bool(shutil.which("latexmk")), "engines": {name: bool(shutil.which(name)) for name in ENGINES}}
+
+def compile_project(p, entry="main.tex", compiler="pdflatex"):
+    if compiler not in ENGINES:
+        raise ValueError("Unsupported compiler")
+    if not shutil.which(compiler):
+        raise ValueError("Selected compiler is not installed: "+compiler)
+    mode, option = ENGINES[compiler]
     source = safe(p, entry)
     if source.suffix.lower() != ".tex" or not source.is_file():
         raise ValueError("Select an existing TeX entrypoint")
@@ -112,7 +124,7 @@ def compile_project(p, entry="main.tex"):
             shutil.copyfile(safe(p, name), dst)
         env = dict(os.environ, openin_any="p", openout_any="p")
         try:
-            result = subprocess.run([engine, "-norc", "-pdf", "-pdflatex=pdflatex -no-shell-escape %O %S", "-interaction=nonstopmode", "-halt-on-error", "-file-line-error", "-jobname=latexuno-output", "./"+entry], cwd=work, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=120)
+            result = subprocess.run([engine, "-norc", mode, option+"="+compiler+" -no-shell-escape %O %S", "-interaction=nonstopmode", "-halt-on-error", "-file-line-error", "-jobname=latexuno-output", "./"+entry], cwd=work, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=120)
             log = result.stdout.decode(errors="replace")[-24000:]
         except subprocess.TimeoutExpired:
             return {"ok": False, "log": "Compilation exceeded the 120-second safety timeout."}
@@ -152,6 +164,8 @@ class Handler(BaseHTTPRequestHandler):
             if q.get("token") != TOKEN:
                 return self.send({"error":"Invalid token"}, status=403)
             with LOCK:
+                if u.path == "/api/compilers":
+                    return self.send(compiler_status())
                 if u.path == "/api/projects":
                     return self.send(sorted(x.name for x in ROOT.iterdir() if x.is_dir() and not x.is_symlink()))
                 p = project(q["project"])
@@ -253,7 +267,7 @@ class Handler(BaseHTTPRequestHandler):
                         out.write(data)
                     return self.send({"file":f.relative_to(p).as_posix()})
                 if self.path == "/api/compile":
-                    return self.send(compile_project(p, b.get("entry", "main.tex")))
+                    return self.send(compile_project(p, b.get("entry", "main.tex"), b.get("compiler", "pdflatex")))
             raise ValueError("Unknown endpoint")
         except (ValueError, KeyError, OSError, TypeError, zipfile.BadZipFile, RuntimeError, subprocess.TimeoutExpired) as e:
             self.send({"error":str(e)},status=400)

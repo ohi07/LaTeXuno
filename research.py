@@ -1,3 +1,5 @@
+# Copyright 2026 Abdur Rahman Ohi
+# SPDX-License-Identifier: Apache-2.0
 """Research utilities for LaTeXuno. No third-party Python dependencies."""
 import json
 import os

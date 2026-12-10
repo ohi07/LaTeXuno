@@ -1,0 +1,15 @@
+# Changelog
+
+## 0.4.0-alpha
+- Experimental native desktop launcher, optional dependencies and packaging script.
+- Compiler discovery and pdfLaTeX/XeLaTeX/LuaLaTeX selection.
+- Resizable editor layout and repository attribution/community documentation.
+
+## 0.3.0-alpha
+- Reference library, DOI lookup, BibTeX import, templates and local Git snapshots.
+
+## 0.2.0-alpha
+- Autosave, ZIP import, syntax coloring, figure and table tools.
+
+## 0.1.0-alpha
+- Local project editing, PDF compilation, image insertion and ZIP export.

@@ -1,3 +1,5 @@
+// Copyright 2026 Abdur Rahman Ohi
+// SPDX-License-Identifier: Apache-2.0
 "use strict";
 const $=s=>document.getElementById(s), token=document.querySelector('meta[name=token]').content;
 let project="", file="", dirty=false, busy=false, timer, names=[];
@@ -34,7 +36,7 @@ editor.oninput=()=>changed(true);
 window.addEventListener("beforeunload",e=>{if(dirty){e.preventDefault();e.returnValue="";}});
 $("save").onclick=()=>run(save);
 document.addEventListener("keydown",e=>{if((e.ctrlKey||e.metaKey)&&e.key==="s"){e.preventDefault();run(save);}});
-$("compile").onclick=()=>run(async()=>{if(!project)throw Error("Select a project");await save();status("Compiling…");$("compile").disabled=true;try{const d=await api("/api/compile",{entry:$("entry").value});$("log").textContent=d.log;status(d.ok?"Compiled successfully":"Compilation failed");if(d.ok){const u=url("/api/pdf",{v:Date.now()});$("pdf").src=u;$("pdfLink").href=u;$("pdf").hidden=false;$("empty").hidden=true;}}finally{$("compile").disabled=false;}});
+$("compile").onclick=()=>run(async()=>{if(!project)throw Error("Select a project");await save();status("Compiling…");$("compile").disabled=true;try{const d=await api("/api/compile",{entry:$("entry").value,compiler:$("compiler").value});$("log").textContent=d.log;status(d.ok?"Compiled successfully":"Compilation failed");if(d.ok){const u=url("/api/pdf",{v:Date.now()});$("pdf").src=u;$("pdfLink").href=u;$("pdf").hidden=false;$("empty").hidden=true;}}finally{$("compile").disabled=false;}});
 $("export").onclick=()=>run(async()=>{if(!project)throw Error("Select a project");await save();location.href=url("/api/export");});
 function insert(t){if(!file)return;editor.setRangeText(t,editor.selectionStart,editor.selectionEnd,"end");changed(true);editor.focus();}
 const snippets={section:"\\section{New section}\n",bold:"\\textbf{Text}",math:"\\begin{equation}\n E = mc^2\n\\end{equation}\n",table:"\\begin{tabular}{lc}\nMethod & Score \\\\\nBaseline & 0.85 \\\\\n\\end{tabular}\n"};
@@ -66,4 +68,10 @@ async function loadHistory(){const items=await api("/api/history");$("historyLis
 $("history").onclick=()=>run(async()=>{if(!project)throw Error("Choose a project");await save();await loadHistory();$("historyDialog").showModal();});
 $("snapshot").onclick=()=>run(async()=>{try{await save();const d=await api("/api/snapshot",{message:$("snapshotMessage").value});await loadHistory();$("historyStatus").textContent=d.changed?"Snapshot created":"No changes since last snapshot";}catch(e){$("historyStatus").textContent=e.message;}});
 $("closeHistory").onclick=()=>$("historyDialog").close();
-run(()=>projects());
+async function init(){await projects();const d=await api("/api/compilers");for(const o of $("compiler").options){o.disabled=!d.engines[o.value];if(o.disabled)o.textContent=o.value+" (not installed)";}const first=[...$("compiler").options].find(o=>!o.disabled);if(first)$("compiler").value=first.value;if(!d.latexmk||!first)status("Install latexmk and a TeX engine");}
+const handle=$("resize"), layout=document.querySelector("main");
+function resize(p){const n=Math.max(25,Math.min(75,p));layout.style.setProperty("--editor-fraction",n+"%");layout.style.setProperty("--editor-track",n+"fr");layout.style.setProperty("--preview-track",(100-n)+"fr");}
+handle.onpointerdown=e=>{handle.setPointerCapture(e.pointerId);};
+handle.onpointermove=e=>{if(!handle.hasPointerCapture(e.pointerId))return;const box=layout.getBoundingClientRect(),start=document.querySelector("aside").getBoundingClientRect().right;resize(100*(e.clientX-start)/(box.right-start));};
+handle.onkeydown=e=>{if(["ArrowLeft","ArrowRight"].includes(e.key)){e.preventDefault();const p=parseFloat(layout.style.getPropertyValue("--editor-fraction"))||50;resize(p+(e.key==="ArrowRight"?5:-5));}};
+run(init);

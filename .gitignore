@@ -8,3 +8,7 @@ __pycache__/
 *.fdb_latexmk
 *.synctex.gz
 .preview.pdf
+
+dist/
+build/
+*.spec
