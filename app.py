@@ -1,0 +1,196 @@
+"""LaTeXuno local development server. Only compile projects you trust."""
+import argparse
+import base64
+import io
+import json
+import mimetypes
+import os
+from pathlib import Path
+import re
+import secrets
+import shutil
+import subprocess
+import tempfile
+import threading
+import webbrowser
+import zipfile
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import urlsplit, parse_qs
+
+ROOT = Path.home() / "LaTeXuno"
+WEB = Path(__file__).parent / "web"
+TOKEN = secrets.token_urlsafe(32)
+LOCK = threading.RLock()
+TEXT = {".tex", ".bib", ".sty", ".cls", ".txt", ".md", ".csv"}
+IMAGES = {".png", ".jpg", ".jpeg", ".pdf"}
+START = r"""\documentclass{article}
+\usepackage{graphicx}
+\usepackage{amsmath}
+\title{My Research Paper}
+\author{}
+\begin{document}
+\maketitle
+\section{Introduction}
+Start writing here.
+\end{document}
+"""
+
+def safe(base, name):
+    if not isinstance(name, str) or not name or any(not re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_. -]*", p) for p in name.split("/")):
+        raise ValueError("Invalid path")
+    p = base / name
+    if not p.resolve().is_relative_to(base.resolve()) or any(x.is_symlink() for x in [p, *p.parents] if x != base.parent):
+        raise ValueError("Unsafe path")
+    return p
+
+def project(name):
+    p = safe(ROOT, name)
+    if "/" in name or not p.is_dir():
+        raise ValueError("Unknown project")
+    return p
+
+def files(p):
+    return sorted(x.relative_to(p).as_posix() for x in p.rglob("*") if x.is_file() and not x.is_symlink() and x.suffix.lower() in TEXT | IMAGES and not any(part.startswith(".") or part == "build" for part in x.relative_to(p).parts))
+
+def compile_project(p):
+    if not (p / "main.tex").is_file():
+        raise ValueError("main.tex is missing")
+    engine = shutil.which("latexmk")
+    if not engine:
+        raise ValueError("Install TeX Live or MiKTeX with latexmk and Perl; restart LaTeXuno.")
+    # Build in a temporary copy; this is NOT a security sandbox.
+    with tempfile.TemporaryDirectory() as tmp:
+        work = Path(tmp)
+        for name in files(p):
+            dst = safe(work, name)
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(safe(p, name), dst)
+        env = dict(os.environ, openin_any="p", openout_any="p")
+        try:
+            result = subprocess.run([engine, "-norc", "-pdf", "-pdflatex=pdflatex -no-shell-escape %O %S", "-interaction=nonstopmode", "-halt-on-error", "-file-line-error", "main.tex"], cwd=work, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=120)
+            log = result.stdout.decode(errors="replace")[-24000:]
+        except subprocess.TimeoutExpired:
+            return {"ok": False, "log": "Compilation exceeded the 120-second safety timeout."}
+        if result.returncode == 0 and (work / "main.pdf").is_file():
+            out = p / ".preview.pdf"
+            out.write_bytes((work / "main.pdf").read_bytes())
+            return {"ok": True, "log": log}
+        return {"ok": False, "log": log}
+
+class Handler(BaseHTTPRequestHandler):
+    def send(self, data, kind="application/json", status=200, download=None):
+        if kind == "application/json":
+            data = json.dumps(data).encode()
+        self.send_response(status)
+        self.send_header("Content-Type", kind)
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        if download:
+            self.send_header("Content-Disposition", f'attachment; filename="{download}"')
+        self.end_headers()
+        self.wfile.write(data)
+
+    def allowed(self):
+        return self.headers.get("Host") == f"127.0.0.1:{self.server.server_port}"
+
+    def do_GET(self):
+        try:
+            if not self.allowed():
+                return self.send({"error":"Invalid host"}, status=403)
+            u = urlsplit(self.path)
+            q = {k:v[0] for k,v in parse_qs(u.query).items()}
+            if u.path == "/":
+                return self.send((WEB/"index.html").read_text().replace("__TOKEN__", TOKEN).encode(), "text/html; charset=utf-8")
+            if u.path in ("/style.css", "/app.js"):
+                return self.send((WEB/u.path[1:]).read_bytes(), mimetypes.guess_type(u.path)[0])
+            if q.get("token") != TOKEN:
+                return self.send({"error":"Invalid token"}, status=403)
+            with LOCK:
+                if u.path == "/api/projects":
+                    return self.send(sorted(x.name for x in ROOT.iterdir() if x.is_dir() and not x.is_symlink()))
+                p = project(q["project"])
+                if u.path == "/api/files":
+                    return self.send(files(p))
+                if u.path == "/api/file":
+                    f = safe(p,q["file"])
+                    if f.suffix.lower() in TEXT:
+                        return self.send({"text":f.read_text(encoding="utf-8")})
+                    if f.suffix.lower() in IMAGES:
+                        return self.send(f.read_bytes(), mimetypes.guess_type(f)[0])
+                if u.path == "/api/pdf":
+                    return self.send((p/".preview.pdf").read_bytes(),"application/pdf")
+                if u.path == "/api/export":
+                    buf = io.BytesIO()
+                    with zipfile.ZipFile(buf,"w",zipfile.ZIP_DEFLATED) as z:
+                        for name in files(p):
+                            z.write(safe(p,name),name)
+                    return self.send(buf.getvalue(),"application/zip",download=p.name+".zip")
+            raise ValueError("Unknown endpoint")
+        except (ValueError, KeyError, OSError) as e:
+            self.send({"error":str(e)},status=400)
+
+    def do_POST(self):
+        try:
+            if not self.allowed() or self.headers.get("X-LaTeXuno-Token") != TOKEN:
+                return self.send({"error":"Forbidden"},status=403)
+            size = int(self.headers.get("Content-Length",0))
+            if not 0 < size <= 30_000_000:
+                raise ValueError("Request too large or empty")
+            b = json.loads(self.rfile.read(size))
+            with LOCK:
+                if self.path == "/api/create":
+                    name = b["project"]
+                    if "/" in name:
+                        raise ValueError("Use a single project name")
+                    p = safe(ROOT,name)
+                    p.mkdir()
+                    (p/"main.tex").write_text(START,encoding="utf-8")
+                    (p/"figures").mkdir()
+                    return self.send({"ok":True})
+                p = project(b["project"])
+                if self.path == "/api/save":
+                    f = safe(p,b["file"])
+                    if f.suffix.lower() not in TEXT or any(x=="build" for x in f.relative_to(p).parts):
+                        raise ValueError("Unsupported text file")
+                    f.parent.mkdir(parents=True,exist_ok=True)
+                    f.write_text(b["text"],encoding="utf-8")
+                    return self.send({"ok":True})
+                if self.path == "/api/image":
+                    f = safe(p,"figures/"+b["name"])
+                    if "/" in b["name"] or f.suffix.lower() not in IMAGES:
+                        raise ValueError("Use PNG, JPEG or PDF")
+                    f.parent.mkdir(exist_ok=True)
+                    data = base64.b64decode(b["data"],validate=True)
+                    with f.open("xb") as out:
+                        out.write(data)
+                    return self.send({"file":f.relative_to(p).as_posix()})
+                if self.path == "/api/compile":
+                    return self.send(compile_project(p))
+            raise ValueError("Unknown endpoint")
+        except (ValueError, KeyError, OSError, TypeError) as e:
+            self.send({"error":str(e)},status=400)
+
+def main():
+    global ROOT
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--workspace",type=Path,default=ROOT)
+    parser.add_argument("--port",type=int,default=8765)
+    parser.add_argument("--no-browser",action="store_true")
+    args = parser.parse_args()
+    ROOT = args.workspace.resolve()
+    ROOT.mkdir(parents=True,exist_ok=True)
+    server = ThreadingHTTPServer(("127.0.0.1",args.port),Handler)
+    url = f"http://127.0.0.1:{server.server_port}"
+    print(f"LaTeXuno: {url} | Projects: {ROOT}",flush=True)
+    if not args.no_browser:
+        webbrowser.open(url)
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        server.server_close()
+
+if __name__ == "__main__":
+    main()
