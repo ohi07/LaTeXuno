@@ -44,7 +44,7 @@ def safe(base, name):
     if not isinstance(name, str) or not name or any(not re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_. -]*", p) for p in name.split("/")):
         raise ValueError("Invalid path")
     p = base / name
-    if not p.resolve().is_relative_to(base.resolve()) or any(x.is_symlink() for x in [p, *p.parents] if x != base.parent):
+    if not p.resolve().is_relative_to(base.resolve()) or any(x.is_symlink() for x in [p, *p.parents] if x != base and x.is_relative_to(base)):
         raise ValueError("Unsafe path")
     return p
 

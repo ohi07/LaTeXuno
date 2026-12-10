@@ -23,6 +23,23 @@ class WorkspaceTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     app.safe(p,name)
 
+    def test_symlink_above_workspace_and_inside(self):
+        with tempfile.TemporaryDirectory() as t:
+            root = Path(t)
+            actual = root / "actual"
+            actual.mkdir()
+            (actual / "workspace").mkdir()
+            alias = root / "alias"
+            try:
+                alias.symlink_to(actual, target_is_directory=True)
+                (actual / "workspace" / "link").symlink_to(actual, target_is_directory=True)
+            except (OSError, NotImplementedError):
+                self.skipTest("Symlinks not available")
+            base = alias / "workspace"
+            self.assertEqual(app.safe(base, "main.tex"), base / "main.tex")
+            with self.assertRaises(ValueError):
+                app.safe(base, "link/main.tex")
+
     def test_files(self):
         with tempfile.TemporaryDirectory() as t:
             p=Path(t)
