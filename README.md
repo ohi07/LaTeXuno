@@ -1,0 +1,51 @@
+# LaTeXuno
+
+**Write freely. Research without limits.**
+
+An independent, open-source, local-first LaTeX workspace. Early development prototype (v0.1.0-alpha).
+
+## Quick start
+
+1. Install Python 3.10+ and a LaTeX distribution with `latexmk`, Perl and `pdflatex` (TeX Live, MacTeX or MiKTeX).
+2. Clone this repository.
+3. Run:
+
+```sh
+python app.py
+```
+
+On Windows, `py app.py` also works. On macOS/Linux, use `python3 app.py` if needed. Open http://127.0.0.1:8765 if your browser does not launch automatically.
+
+No pip dependencies, account, cloud service or API key needed. Projects are saved under your home directory in `LaTeXuno/`. Use `--workspace PATH` to choose a different directory, or `--port 8766` if the default port is busy.
+
+## Current features
+
+- Create and switch local projects; create nested source files.
+- Edit TeX and bibliography files, save with Ctrl/Cmd+S.
+- Drag/drop PNG, JPEG and PDF figures; generate figure markup at the cursor.
+- Insert section, bold, equation and table snippets.
+- Compile main.tex locally with latexmk and pdfLaTeX, inspect build logs and preview the real PDF.
+- Export source projects as ZIP archives.
+
+## Important limitations
+
+This is a trusted-local-project prototype, not a production server. Do not expose it to the network or compile untrusted projects. Shell escape is disabled and builds run in temporary directories, but this is **not** an operating-system sandbox. Compilation currently has a 120-second safety timeout. Browser PDF support is required. Only listed source/asset file types are included in builds or exports. Save before closing; autosave is not yet implemented.
+
+## Development
+
+```sh
+python -m unittest discover -s tests -v
+```
+
+## Roadmap
+
+- v0.2: rich syntax editor, autosave, ZIP import, project entrypoint selection, figure controls and visual tables.
+- v0.3: bibliography and Zotero integration, SyncTeX, Git and compiler selection.
+- v0.4: desktop packaging, accessible themes and cross-platform CI.
+- Later: sandboxed compilation, optional self-hosted collaboration and local AI.
+
+Contributions welcome. Please report reproducible bugs with OS, Python and TeX versions and a minimal non-sensitive example.
+
+## License
+
+Apache-2.0. Third-party tools retain their own licenses.
