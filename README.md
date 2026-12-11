@@ -2,7 +2,7 @@
 
 **Write freely. Research without limits.**
 
-An independent, open-source, local-first LaTeX workspace. Early development prototype (v0.4.1-alpha).
+An independent, open-source, local-first LaTeX workspace. Early development prototype (v0.4.2-alpha).
 
 ## Quick start
 
@@ -36,6 +36,9 @@ No pip dependencies, account, cloud service or API key needed. Projects are save
 - Open References to search citation keys, insert citations, paste a BibTeX entry or import a .bib file exported from Zotero or another reference manager. Templates include references.bib; for other files add the corresponding bibliography command.
 - Optional DOI lookup sends only the entered DOI to Crossref after confirmation. Metadata should be reviewed before adding. Offline editing remains available.
 - Create named local Git snapshots from History (requires Git). Snapshots are stored in .latexuno-history inside the project; no remote push, automatic restore or history export is provided.
+
+## Portable packages
+The Desktop packages workflow builds Windows x64, macOS ARM64 and Linux x64 browser-mode executables. Download artifacts from a successful Actions run and follow packaging/README.md. No standalone Python installation is required for the portable version; a TeX distribution remains necessary. Native webview packaging is available separately from source and not yet verified.
 
 ## Experimental desktop mode
 

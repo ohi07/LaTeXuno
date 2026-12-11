@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.2-alpha
+- Automated portable distribution for Windows, macOS and Linux with packaged server smoke tests.
+- Separate optional native GUI build.
+
 ## 0.4.1-alpha
 - Cancelable build processes and clickable TeX diagnostics.
 - Local prerequisite checker and packaging instructions.

@@ -10,3 +10,7 @@ Build on the target OS (Windows, macOS or Linux); cross-compilation is not suppo
 Windows: install WebView2 runtime if missing. macOS: unsigned local builds may need manual approval. Linux: install the distribution's GTK/WebKit or supported Qt backend. The one-folder output is portable on compatible systems; it is not an installer. Archive the entire output folder, not only its executable. Do not distribute untested binaries.
 
 For browser fallback: `python app.py`. No Python packages required for browser mode.
+
+## Download portable packages
+
+Open the repository's Actions tab, select a successful Desktop packages run, and download the artifact for your OS. Extract the artifact and the contained archive, keep the entire LaTeXuno directory together, then launch LaTeXuno.exe (Windows) or ./LaTeXuno (macOS/Linux). The portable builds open your default browser and do not require a separate Python installation. TeX Live/MiKTeX and optional Git are still external. These are unsigned alpha builds, not native GUI installers. GitHub Actions artifacts expire after 30 days.

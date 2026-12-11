@@ -9,7 +9,13 @@ import app
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--workspace",type=Path,default=app.ROOT)
+    parser.add_argument("--self-test",type=Path,help="Run headless package smoke test and write result")
     args = parser.parse_args()
+    if args.self_test:
+        from package_smoke import run
+        run()
+        args.self_test.write_text("PASS",encoding="utf-8")
+        return
     try:
         import webview
     except ImportError:
