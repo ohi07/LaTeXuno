@@ -1,13 +1,17 @@
 # LaTeXuno
 
-**Write freely. Research without limits.**
+Write LaTeX, manage BibTeX references and compile a PDF on your own computer.
 
 An independent, open-source, local-first LaTeX workspace. Early development prototype (v0.4.2-alpha).
+
+[Contribute](CONTRIBUTING.md) · [Give feedback](https://github.com/ohi07/LaTeXuno/issues/new?template=feedback.md) · [Open tasks](https://github.com/ohi07/LaTeXuno/issues?q=is%3Aissue+is%3Aopen+label%3A%22help+wanted%22)
+
+![LaTeXuno research paper editor with a section outline and successful build log](docs/workspace.png)
 
 ## Quick start
 
 1. Install Python 3.10+ and a LaTeX distribution with `latexmk`, Perl and `pdflatex` (TeX Live, MacTeX or MiKTeX).
-2. Clone this repository.
+2. Run `git clone https://github.com/ohi07/LaTeXuno.git` and then `cd LaTeXuno`.
 3. Run:
 
 ```sh
@@ -17,6 +21,18 @@ python app.py
 On Windows, `py app.py` also works. On macOS/Linux, use `python3 app.py` if needed. Open http://127.0.0.1:8765 if your browser does not launch automatically.
 
 No pip dependencies, account, cloud service or API key needed. Projects are saved under your home directory in `LaTeXuno/`. Use `--workspace PATH` to choose a different directory, or `--port 8766` if the default port is busy.
+
+## Try it and give feedback
+
+Create a **New project** using **Research paper**, open `main.tex` and select **Compile PDF**. What was the first step that felt unclear? Use a sample project when reporting problems.
+
+[Share your experience](https://github.com/ohi07/LaTeXuno/issues/new?template=feedback.md) or [report a bug](https://github.com/ohi07/LaTeXuno/issues/new?template=bug.md).
+
+### Ways to contribute
+
+[Explain empty citation search results](https://github.com/ohi07/LaTeXuno/issues/1) · [Label the citation and snapshot inputs](https://github.com/ohi07/LaTeXuno/issues/2)
+
+Check the issue status before starting. See the [contributor guide](CONTRIBUTING.md) for setup and checks.
 
 ## Current features
 
@@ -67,7 +83,6 @@ python -m unittest discover -s tests -v
 - v0.4: desktop packaging, accessible themes and cross-platform CI.
 - Later: sandboxed compilation, optional self-hosted collaboration and local AI.
 
-Contributions welcome. Please report reproducible bugs with OS, Python and TeX versions and a minimal non-sensitive example.
 
 ## Maintainer
 
