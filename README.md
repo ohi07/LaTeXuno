@@ -2,7 +2,7 @@
 
 Write LaTeX, manage BibTeX references and compile a PDF on your own computer.
 
-An independent, open-source, local-first LaTeX workspace. Early development prototype (v0.4.2-alpha).
+An independent, open-source, local-first LaTeX workspace. Early development prototype (v0.5.0-alpha).
 
 [Contribute](CONTRIBUTING.md) · [Give feedback](https://github.com/ohi07/LaTeXuno/issues/new?template=feedback.md) · [Open tasks](https://github.com/ohi07/LaTeXuno/issues?q=is%3Aissue+is%3Aopen+label%3A%22help+wanted%22)
 
@@ -66,6 +66,14 @@ Use Cancel build to stop active compilation; file-and-line diagnostics can be cl
 
 The compiler selector detects installed pdfLaTeX, XeLaTeX and LuaLaTeX and uses latexmk. Detection does not guarantee a complete TeX installation.
 
+## LaTeXuno Doctor
+
+Choose **Check TeX setup** for an optional, local report. It runs version checks for the selected engine and latexmk, checks standard class and format lookup with kpsewhich when available, and offers platform-specific setup guidance. It also checks literal project references, root hints, documentclass candidates, fontspec compatibility and bibliography tool availability. Retry refreshes detections within the running server's environment; OS-level PATH changes may still require relaunching. Copy the report if you want to share it. No report is uploaded automatically.
+
+Doctor never builds the project, installs packages or enables shell escape. Its checks are advisory and intentionally do not evaluate arbitrary TeX macros, custom search paths or all package dependencies. Actual build errors remain authoritative. A successful report does not guarantee a successful PDF build.
+
+Community feedback: [GitHub discussion #216425](https://github.com/orgs/community/discussions/216425), with thanks to aaas72, trippiez, ShashankS1011 and Zakariaa-Adli.
+
 ## Important limitations
 
 This is a trusted-local-project prototype, not a production server. Do not expose it to the network or compile untrusted projects. Shell escape is disabled and builds run in temporary directories, but this is **not** an operating-system sandbox. Compilation currently has a 120-second safety timeout. Browser PDF support is required. Only listed source/asset file types are included in builds or exports. Autosave is debounced; wait for the Saved indicator before closing. Unsupported archive files are reported and skipped.
@@ -91,3 +99,4 @@ Founded and maintained by Abdur Rahman Ohi (GitHub: ohi07).
 ## License
 
 Apache-2.0. See NOTICE for attribution. Third-party tools retain their own licenses.
+
