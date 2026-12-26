@@ -19,6 +19,7 @@ import webbrowser
 import zipfile
 import research
 import builds
+import doctor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlsplit, parse_qs
 
@@ -127,7 +128,7 @@ def compile_project(p, entry="main.tex", compiler="pdflatex", cancel_event=None)
         env = dict(os.environ, openin_any="p", openout_any="p")
         code, output, reason = builds.execute([engine, "-norc", mode, option+"="+compiler+" -no-shell-escape %O %S", "-interaction=nonstopmode", "-halt-on-error", "-file-line-error", "-jobname=latexuno-output", "./"+entry], work, env, cancel_event)
         log = output.decode(errors="replace")[-24000:]
-        result = {"ok":False,"log":log,"diagnostics":builds.diagnostics(log),"cancelled":reason=="cancelled"}
+        result = {"ok":False,"log":log,"diagnostics":builds.diagnostics(log),"hints":doctor.build_hints(log),"cancelled":reason=="cancelled"}
         if reason != "finished":
             result["log"] += "\nBuild cancelled." if reason=="cancelled" else "\nBuild exceeded 120-second safety timeout."
         elif code == 0 and (work / "latexuno-output.pdf").is_file():
@@ -164,6 +165,26 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send((WEB/u.path[1:]).read_bytes(), mimetypes.guess_type(u.path)[0])
             if q.get("token") != TOKEN:
                 return self.send({"error":"Invalid token"}, status=403)
+            if u.path == "/api/doctor":
+                engine = q.get("compiler", "pdflatex")
+                checks = doctor.environment(engine)
+                if q.get("project"):
+                    with LOCK:
+                        p = project(q["project"])
+                        names = files(p)
+                        sources = {}
+                        budget = 20_000_000
+                        for n in names:
+                            if not n.lower().endswith(".tex"):
+                                continue
+                            path = safe(p,n)
+                            size = path.stat().st_size
+                            if size > min(budget, 1_000_000) or len(sources) >= 2000:
+                                continue
+                            sources[n] = path.read_text(encoding="utf-8", errors="replace")
+                            budget -= size
+                    checks.extend(doctor.project_checks(sources, names, q.get("entry", ""), engine))
+                return self.send({"checks":checks, "compilers":compiler_status()})
             with LOCK:
                 if u.path == "/api/compilers":
                     return self.send(compiler_status())
@@ -303,3 +324,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+
