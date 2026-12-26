@@ -20,6 +20,7 @@ import zipfile
 import research
 import builds
 import doctor
+import multilingual
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlsplit, parse_qs
 
@@ -102,6 +103,21 @@ def import_zip(name, data):
 
 ENGINES = {"pdflatex": ("-pdf", "-pdflatex"), "xelatex": ("-xelatex", "-xelatex"), "lualatex": ("-lualatex", "-lualatex")}
 
+def diagnostic_sources(p):
+    names = files(p)
+    sources = {}
+    budget = 20_000_000
+    for n in names:
+        if not n.lower().endswith(".tex"):
+            continue
+        path = safe(p,n)
+        size = path.stat().st_size
+        if size > min(budget, 1_000_000) or len(sources) >= 2000:
+            continue
+        sources[n] = path.read_text(encoding="utf-8", errors="replace")
+        budget -= size
+    return names, sources
+
 def compiler_status():
     return {"latexmk": bool(shutil.which("latexmk")), "engines": {name: bool(shutil.which(name)) for name in ENGINES}}
 
@@ -127,8 +143,10 @@ def compile_project(p, entry="main.tex", compiler="pdflatex", cancel_event=None)
                 shutil.copyfile(safe(p, name), dst)
         env = dict(os.environ, openin_any="p", openout_any="p")
         code, output, reason = builds.execute([engine, "-norc", mode, option+"="+compiler+" -no-shell-escape %O %S", "-interaction=nonstopmode", "-halt-on-error", "-file-line-error", "-jobname=latexuno-output", "./"+entry], work, env, cancel_event)
-        log = output.decode(errors="replace")[-24000:]
-        result = {"ok":False,"log":log,"diagnostics":builds.diagnostics(log),"hints":doctor.build_hints(log),"cancelled":reason=="cancelled"}
+        full_log = output.decode(errors="replace")
+        log = full_log[-24000:]
+        glyph = multilingual.glyph_hint(full_log)
+        result = {"ok":False,"log":log,"diagnostics":builds.diagnostics(log),"hints":doctor.build_hints(full_log) + ([glyph] if glyph else []), "glyph_warning":bool(glyph),"cancelled":reason=="cancelled"}
         if reason != "finished":
             result["log"] += "\nBuild cancelled." if reason=="cancelled" else "\nBuild exceeded 120-second safety timeout."
         elif code == 0 and (work / "latexuno-output.pdf").is_file():
@@ -171,19 +189,9 @@ class Handler(BaseHTTPRequestHandler):
                 if q.get("project"):
                     with LOCK:
                         p = project(q["project"])
-                        names = files(p)
-                        sources = {}
-                        budget = 20_000_000
-                        for n in names:
-                            if not n.lower().endswith(".tex"):
-                                continue
-                            path = safe(p,n)
-                            size = path.stat().st_size
-                            if size > min(budget, 1_000_000) or len(sources) >= 2000:
-                                continue
-                            sources[n] = path.read_text(encoding="utf-8", errors="replace")
-                            budget -= size
+                        names, sources = diagnostic_sources(p)
                     checks.extend(doctor.project_checks(sources, names, q.get("entry", ""), engine))
+                    checks.extend(multilingual.advisory(sources, engine))
                 return self.send({"checks":checks, "compilers":compiler_status()})
             with LOCK:
                 if u.path == "/api/compilers":
@@ -227,6 +235,10 @@ class Handler(BaseHTTPRequestHandler):
             if not 0 < size <= 30_000_000:
                 raise ValueError("Request too large or empty")
             b = json.loads(self.rfile.read(size))
+            if self.path == "/api/glyph-probe":
+                with LOCK:
+                    _, sources = diagnostic_sources(project(b["project"]))
+                return self.send(multilingual.sample_probe(sources, b.get("compiler", "pdflatex"), b.get("font", "")))
             if self.path == "/api/cancel":
                 return self.send({"ok":builds.cancel(project(b["project"]))})
             if self.path == "/api/compile":
