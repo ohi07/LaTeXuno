@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.0-alpha
+- Optional LaTeXuno Doctor environment and project checks, retry and copyable reports.
+- Plain-language build recovery hints and compiler availability refresh.
+- Community-inspired diagnostic regression tests.
+
 ## 0.4.2-alpha
 - Automated portable distribution for Windows, macOS and Linux with packaged server smoke tests.
 - Separate optional native GUI build.
@@ -21,3 +26,4 @@
 
 ## 0.1.0-alpha
 - Local project editing, PDF compilation, image insertion and ZIP export.
+
