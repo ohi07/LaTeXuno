@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.1-alpha
+- Advisory Bangla, Arabic and Devanagari detection in Doctor.
+- Opt-in isolated glyph probe using a selected compiler and optional system font family.
+- Missing-glyph warnings even after successful PDF compilation.
+
 ## 0.5.0-alpha
 - Optional LaTeXuno Doctor environment and project checks, retry and copyable reports.
 - Plain-language build recovery hints and compiler availability refresh.
