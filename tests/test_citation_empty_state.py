@@ -41,6 +41,8 @@ const ctx = vm.createContext({
   URLSearchParams, console, setTimeout, clearTimeout, prompt() { return null; },
   window: { addEventListener() {} }, navigator: {}, location: {},
 });
+const guardPath = require("path").join(require("path").dirname(appPath), "probe-guard.js");
+vm.runInContext(fs.readFileSync(guardPath, "utf8"), ctx, { filename: "probe-guard.js" });
 vm.runInContext(fs.readFileSync(appPath, "utf8"), ctx, { filename: "app.js" });
 const run = (code) => vm.runInContext(code, ctx);
 const result = {};

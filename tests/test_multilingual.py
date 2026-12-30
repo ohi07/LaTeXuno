@@ -64,3 +64,77 @@ class MultilingualTests(unittest.TestCase):
         with patch("multilingual.builds.execute") as execute:
             self.assertEqual(m.sample_probe({"main.tex": "hello"}, "xelatex")["status"], "warning")
             execute.assert_not_called()
+
+    def test_probe_missing_glyph_message_is_actionable(self):
+        with patch("multilingual.shutil.which", return_value="/fake/xelatex"), patch(
+                "multilingual.doctor.probe", return_value=(True, "XeTeX")), patch(
+                "multilingual.builds.execute", return_value=(0, b"Missing character: no glyph", "finished")):
+            result = m.sample_probe({"main.tex": "বাংলা"}, "xelatex")
+            self.assertEqual(result["status"], "warning")
+            self.assertIn("Bangla-capable font such as Noto Serif Bengali", result["detail"])
+            self.assertIn("summary", result)
+            self.assertIn("details", result)
+            self.assertNotIn("font is absent", result["detail"].lower())
+            self.assertIn("shaping", result["details"].lower())
+            self.assertIn("direction", result["details"].lower())
+
+    def test_probe_inconclusive_is_distinct(self):
+        with patch("multilingual.shutil.which", return_value="/fake/xelatex"), patch(
+                "multilingual.doctor.probe", return_value=(True, "XeTeX")), patch(
+                "multilingual.builds.execute", return_value=(1, b"Class not found", "finished")):
+            result = m.sample_probe({"main.tex": "বাংলা"}, "xelatex")
+            self.assertEqual(result["status"], "error")
+            self.assertIn("couldn't confirm", result["summary"].lower())
+            self.assertIn("try the check again", result["summary"].lower())
+            self.assertIn("show details", result["summary"].lower())
+            self.assertIn("copy report", result["summary"].lower())
+            self.assertNotIn("after reviewing your tex setup", result["summary"].lower())
+            self.assertNotIn("missing characters may not appear correctly", result["summary"].lower())
+
+    def test_probe_pass_mentions_limitations(self):
+        def fake_execute(command, cwd, env, timeout):
+            (cwd / "sample.pdf").write_bytes(b"%PDF")
+            return 0, b"Output written", "finished"
+        with patch("multilingual.shutil.which", return_value="/fake/xelatex"), patch(
+                "multilingual.doctor.probe", return_value=(True, "XeTeX")), patch(
+                "multilingual.builds.execute", side_effect=fake_execute):
+            result = m.sample_probe({"main.tex": "বাংলা"}, "xelatex")
+            self.assertEqual(result["status"], "pass")
+            self.assertIn("No missing-glyph warning", result["summary"])
+            self.assertIn("shaping", result["details"].lower())
+            self.assertIn("direction", result["details"].lower())
+
+    def test_missing_glyph_summary_says_the_sample_built(self):
+        def fake_execute(command, cwd, env, timeout):
+            (cwd / "sample.pdf").write_bytes(b"%PDF")
+            return 0, b"Missing character: no glyph", "finished"
+        with patch("multilingual.shutil.which", return_value="/fake/xelatex"), patch(
+                "multilingual.doctor.probe", return_value=(True, "XeTeX")), patch(
+                "multilingual.builds.execute", side_effect=fake_execute):
+            result = m.sample_probe({"main.tex": "বাংলা"}, "xelatex")
+            self.assertEqual(result["status"], "warning")
+            self.assertIn("built successfully", result["summary"])
+            self.assertIn("check your own document", result["summary"])
+            self.assertIn("may not appear correctly", result["summary"])
+            self.assertNotIn("font is missing", result["summary"].lower())
+
+    def test_pass_summary_reassures_before_details(self):
+        def fake_execute(command, cwd, env, timeout):
+            (cwd / "sample.pdf").write_bytes(b"%PDF")
+            return 0, b"Output written", "finished"
+        with patch("multilingual.shutil.which", return_value="/fake/xelatex"), patch(
+                "multilingual.doctor.probe", return_value=(True, "XeTeX")), patch(
+                "multilingual.builds.execute", side_effect=fake_execute):
+            result = m.sample_probe({"main.tex": "বাংলা"}, "xelatex")
+            self.assertEqual(result["status"], "pass")
+            self.assertIn("built successfully", result["summary"])
+            self.assertIn("does not guarantee", result["summary"])
+            self.assertNotIn("shaping", result["summary"].lower())
+            self.assertIn("shaping", result["details"].lower())
+            self.assertIn("direction", result["details"].lower())
+
+    def test_glyph_hint_actionable(self):
+        hint = m.glyph_hint("Missing character: no glyph", found={"Bangla": "বাংলা"}, engine="pdflatex")
+        self.assertIn("Bangla-capable font", hint)
+        self.assertIn("XeLaTeX or LuaLaTeX", hint)
+        self.assertEqual(m.glyph_hint("all good"), "")

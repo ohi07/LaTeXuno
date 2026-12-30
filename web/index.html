@@ -22,8 +22,10 @@
   <button id="testPdf" aria-describedby="testPdfHint" disabled>Build test PDF</button>
   <p class="hint" id="testPdfHint">Build a temporary article with the selected compiler. No project files are used.</p>
   <p id="testPdfResult" role="status"></p>
-  <p class="hint">Optional glyph probe for Bangla, Arabic and Devanagari. Tests a separate, generated sample against the selected compiler and font. Does not check shaping or all project fonts.</p>
+  <p class="hint">Optional glyph probe for Bangla, Arabic and Devanagari. Tests a separate, generated sample against the selected compiler and font. Does not check shaping, direction, or all project fonts.</p>
   <label>Sample font family (optional)<input id="glyphFont" placeholder="e.g. Noto Serif Bengali" maxlength="100"></label>
-  <button id="glyphProbe">Test sample glyphs</button><button id="doctorCopy">Copy report</button><button id="doctorClose">Close</button>
-</dialog><script src="/app.js"></script></body></html>
+  <button id="glyphProbe">Test sample glyphs</button>
+  <div id="glyphProbeResult" role="status" aria-live="polite"></div>
+  <button id="doctorCopy">Copy report</button><button id="doctorClose">Close</button>
+</dialog><script src="/probe-guard.js"></script><script src="/app.js"></script></body></html>
 

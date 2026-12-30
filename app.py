@@ -178,6 +178,17 @@ def compile_project(p, entry="main.tex", compiler="pdflatex", cancel_event=None)
         full_log = output.decode(errors="replace")
         log = full_log[-24000:]
         glyph = multilingual.glyph_hint(full_log)
+        if glyph:
+            # Only when the log reports missing characters: the scan is bounded
+            # (TeX sources, 1 MB per file, 20 MB and 2000 files in total) and it
+            # is not worth paying for on every build. It reads the compiled
+            # snapshot, not the live project, and a read failure keeps the
+            # generic hint instead of turning a successful build into an error.
+            try:
+                _, sources = diagnostic_sources(work)
+                glyph = multilingual.glyph_hint(full_log, found=multilingual.samples(sources), engine=compiler)
+            except OSError:
+                pass
         result = {"ok":False,"log":log,"diagnostics":builds.diagnostics(log),"hints":doctor.build_hints(full_log) + ([glyph] if glyph else []), "glyph_warning":bool(glyph),"cancelled":reason=="cancelled"}
         if reason != "finished":
             result["log"] += "\nBuild cancelled." if reason=="cancelled" else "\nBuild exceeded 120-second safety timeout."
@@ -211,7 +222,7 @@ class Handler(BaseHTTPRequestHandler):
             q = {k:v[0] for k,v in parse_qs(u.query).items()}
             if u.path == "/":
                 return self.send((WEB/"index.html").read_text(encoding="utf-8").replace("__TOKEN__", TOKEN).encode(), "text/html; charset=utf-8")
-            if u.path in ("/style.css", "/app.js"):
+            if u.path in ("/style.css", "/app.js", "/probe-guard.js"):
                 return self.send((WEB/u.path[1:]).read_bytes(), mimetypes.guess_type(u.path)[0])
             if q.get("token") != TOKEN:
                 return self.send({"error":"Invalid token"}, status=403)

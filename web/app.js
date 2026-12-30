@@ -33,7 +33,7 @@ async function run(fn){if(busy)return;busy=true;editor.readOnly=true;try{await f
 async function save(){if(!file||!dirty)return;const value=editor.value;await api("/api/save",{file,text:value});if(editor.value===value)changed(false);status("Saved");}
 async function list(){names=await api("/api/files");const current=$("entry").value;$("entry").replaceChildren(...names.filter(n=>n.endsWith(".tex")).map(n=>new Option(n,n)));$("entry").value=names.includes(current)?current:names.includes("main.tex")?"main.tex":$("entry").options[0]?.value||"";renderFiles();}function renderFiles(){$("files").replaceChildren();for(const name of names.filter(n=>n.toLowerCase().includes($("filter").value.toLowerCase()))){const btn=document.createElement("button");btn.textContent=name;btn.classList.toggle("active",name===file);btn.onclick=()=>run(()=>open(name));$("files").append(btn);}}
 async function open(name){await save();if(!/\.(tex|bib|sty|cls|txt|md|csv|bst|def|cfg|dat|tikz|ltx)$/i.test(name)){window.open(url("/api/file",{file:name}),"_blank","noopener");return;}const d=await api("/api/file",null,{file:name});file=name;editor.value=d.text;editor.disabled=false;$("filename").textContent=name;changed(false);await list();}
-async function switchProject(name){await save();project=name;file="";editor.value="";changed(false);names=[];renderFiles();$("entry").replaceChildren();editor.disabled=true;$("filename").textContent="No file open";$("pdf").hidden=true;$("pdf").removeAttribute("src");$("pdfLink").removeAttribute("href");$("empty").hidden=false;if(project){await list();if($("entry").value)await open($("entry").value);}}
+async function switchProject(name){await save();clearGlyphProbe();project=name;file="";editor.value="";changed(false);names=[];renderFiles();$("entry").replaceChildren();editor.disabled=true;$("filename").textContent="No file open";$("pdf").hidden=true;$("pdf").removeAttribute("src");$("pdfLink").removeAttribute("href");$("empty").hidden=false;if(project){await list();if($("entry").value)await open($("entry").value);}}
 async function projects(select){const names=await api("/api/projects");$("projects").replaceChildren(new Option("Select project",""),...names.map(n=>new Option(n,n)));$("projects").value=select||names[0]||"";if($("projects").value)await switchProject($("projects").value);}
 $("projects").onchange=()=>{const next=$("projects").value;run(async()=>{try{await switchProject(next);}finally{$("projects").value=project;}});};
 $("create").onclick=()=>run(async()=>{if(!await dialog("projectDialog"))return;const name=$("projectName").value.trim();if(!name)return;await save();await api("/api/create",{project:name,template:$("template").value});await projects(name);});
@@ -124,11 +124,31 @@ $("testPdf").onclick=()=>run(async()=>{
  finally{$("testPdf").disabled=$("doctorRetry").disabled=false;}
 });
 $("doctor").onclick=()=>run(async()=>{$("doctorDialog").showModal();await checkDoctor();});
-$("doctorRetry").onclick=()=>run(checkDoctor);
-$("glyphProbe").onclick=()=>run(async()=>{const report=$("doctorReport");if(!project){report.textContent="Select a project first.";return;}await save();$("glyphProbe").disabled=true;report.textContent+="\n\nTesting sample glyphs…";try{const d=await api("/api/glyph-probe",{compiler:$("compiler").value||"pdflatex",font:$("glyphFont").value.trim()});report.textContent+="\n"+d.status.toUpperCase()+" — "+d.name+"\n"+d.detail;}catch(e){report.textContent+="\n"+e.message;}finally{$("glyphProbe").disabled=false;}});
+$("doctorRetry").onclick=()=>{clearGlyphProbe();if(busy){pendingDoctorRetry=true;status("Retrying checks after the current one finishes…");return;}run(checkDoctor);};
+$("compiler").onchange=()=>clearGlyphProbe();
+$("glyphFont").oninput=()=>clearGlyphProbe();
+let lastGlyphProbe=null, pendingDoctorRetry=false;
+const probeGuard=ProbeGuard.createProbeGuard();
+function clearGlyphProbe(){probeGuard.invalidate();lastGlyphProbe=null;const box=$("glyphProbeResult");if(box)box.replaceChildren();}
+function renderGlyphProbe(d){
+ const box=$("glyphProbeResult");box.replaceChildren();
+ const wrap=document.createElement("div");wrap.className="doctor-warning "+(d.status||"warning");
+ const title=document.createElement("p");
+ const strong=document.createElement("strong");const heading=(d.status==="pass"?"Check passed: ":(d.status==="error"?"Check inconclusive: ":"Warning: "));strong.textContent=heading;
+ title.append(strong, document.createTextNode(d.summary||d.detail||""));
+ wrap.append(title);
+ lastGlyphProbe={heading,summary:d.summary||d.detail||"",details:d.details||d.detail||""};
+ const details=document.createElement("details");
+ const summary=document.createElement("summary");summary.textContent="Show details";
+ const pre=document.createElement("pre");pre.style.whiteSpace="pre-wrap";pre.style.margin="8px 0 0";pre.style.maxHeight="20vh";
+ pre.textContent=d.details||d.detail||"";
+ details.append(summary, pre);wrap.append(details);box.append(wrap);
+}
+$("glyphProbe").onclick=()=>run(async()=>{const box=$("glyphProbeResult");clearGlyphProbe();if(!project){box.textContent="Select a project first.";return;}const token=probeGuard.next();await save();$("glyphProbe").disabled=true;box.textContent="Testing sample glyphs…";try{const d=await api("/api/glyph-probe",{compiler:$("compiler").value||"pdflatex",font:$("glyphFont").value.trim()});if(!probeGuard.isCurrent(token))return;renderGlyphProbe(d);}catch(e){if(!probeGuard.isCurrent(token))return;box.textContent=e.message;}finally{$("glyphProbe").disabled=false;if(pendingDoctorRetry){pendingDoctorRetry=false;setTimeout(()=>run(checkDoctor),0);}}});
 $("doctorClose").onclick=()=>$("doctorDialog").close();
 $("doctorCopy").onclick=async()=>{
- const parts=[$("doctorReport").textContent,$("testPdfResult").textContent];
+ const gp=lastGlyphProbe?[lastGlyphProbe.heading+lastGlyphProbe.summary,lastGlyphProbe.details].filter(Boolean).join("\n"):"";
+ const parts=[$("doctorReport").textContent,$("testPdfResult").textContent,gp.trim()?("Glyph probe result:\n"+gp.trim()):""];
  try{await navigator.clipboard.writeText(parts.filter(Boolean).join("\n\n"));status("Diagnostic report copied");}
  catch(e){status("Select and copy the report manually");}
 };

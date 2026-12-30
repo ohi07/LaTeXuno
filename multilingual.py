@@ -63,10 +63,32 @@ def glyph_problem(log):
     return bool(re.search(r"Missing character\s*:|Unicode character[^\n]*(?:\n[^\n]*){0,2}not set up for use with LaTeX", log, re.I))
 
 
-def glyph_hint(log):
-    return ("Some characters could not be rendered or are unsupported. Check the output PDF, "
-            "choose a font covering the document's scripts, and consider XeLaTeX or LuaLaTeX."
-            if glyph_problem(log) else "")
+def _font_suggestion(found, engine, font=""):
+    names = list(found)
+    if "Bangla" in names:
+        font_hint = "a Bangla-capable font such as Noto Serif Bengali"
+    elif "Arabic" in names:
+        font_hint = "an Arabic-capable font such as Noto Naskh Arabic"
+    elif "Devanagari" in names:
+        font_hint = "a Devanagari-capable font such as Noto Serif Devanagari"
+    else:
+        font_hint = "a font that covers the detected scripts"
+    if engine == "pdflatex":
+        engine_hint = " If needed, switch to XeLaTeX or LuaLaTeX and select a suitable font."
+    else:
+        engine_hint = " Then run the check again."
+    if font:
+        return ("Check that the selected font includes the missing characters, or try " + font_hint + "." + engine_hint)
+    return "Check that your document uses " + font_hint + "." + engine_hint
+
+
+def glyph_hint(log, found=None, engine="pdflatex", font=""):
+    if not glyph_problem(log):
+        return ""
+    found = found or {}
+    action = _font_suggestion(found, engine, font)
+    return ("Some characters may not appear correctly in the PDF. " + action +
+            " Missing glyphs do not always mean the build failed; verify the real PDF output.")
 
 
 def sample_probe(sources, engine, font=""):
@@ -103,9 +125,39 @@ def sample_probe(sources, engine, font=""):
         if (work / "sample.log").is_file():
             log += (work / "sample.log").read_text(encoding="utf-8", errors="replace")
         label = ", ".join(found) + " · " + engine + " · " + (font or "default font")
+        pdf_ok = reason == "finished" and code == 0 and (work / "sample.pdf").is_file()
         if glyph_problem(log):
-            return doctor.row("Glyph probe", "warning", label + ": " + glyph_hint(log))
-        if reason != "finished" or code != 0 or not (work / "sample.pdf").is_file():
-            return doctor.row("Glyph probe", "error", label + ": sample build did not complete. Check TeX setup and font availability.")
-        return doctor.row("Glyph probe", "pass", label + ": no missing-glyph warning detected in this sample. "
-                          "This does not verify the project's own font settings, shaping, direction or complete coverage.")
+            action = _font_suggestion(found, engine, font)
+            built = ("The test PDF built successfully, but please check your own document before submitting it."
+                     if pdf_ok else
+                     "The test sample did not build, so this is about how characters may appear, not a confirmed build failure.")
+            summary = "Some characters may not appear correctly in your PDF. " + built + " " + action
+            details = (("Some characters were reported as missing in the sample output. " if pdf_ok else
+                        "The sample build did not complete and characters were reported as missing in its output. ")
+                       + "This does not prove that a specific font is missing from your system; it means the selected font/compiler combination could not render those characters. "
+                       "Check the real PDF before submitting. "
+                       "Sample: " + label + ". "
+                       "Limitations: this probe uses bounded text samples only and does not verify shaping, direction, or complete project font coverage.")
+            row = doctor.row("Glyph probe", "warning", summary + "\n\nDetails: " + details)
+            row.update({"summary": summary, "details": details, "kind": "glyph-missing"})
+            return row
+        if not pdf_ok:
+            summary = ("We couldn't confirm whether your characters will appear correctly. Try the check again. "
+                       "If it still cannot be checked, open Show details, use Copy report, and review or remove any "
+                       "personal information before sharing it with someone who can help.")
+            details = ("The sample build did not complete, so missing characters could not be confirmed or ruled out. "
+                       "No font is claimed to be missing: the check could not run. "
+                       "Check the selected compiler, TeX setup and font name, then retry. "
+                       "Sample: " + label + ".")
+            row = doctor.row("Glyph probe", "error", summary + "\n\nDetails: " + details)
+            row.update({"summary": summary, "details": details, "kind": "glyph-inconclusive"})
+            return row
+        summary = ("No missing-glyph warning was detected: the test sample built successfully. "
+                   "This does not guarantee how your own document renders.")
+        details = ("The sample compiled and no missing-character warning was detected for the scanned script sample. "
+                   "This does not verify the project's own font settings, shaping, direction, or complete coverage. "
+                   "Check the real PDF before submitting. "
+                   "Sample: " + label + ".")
+        row = doctor.row("Glyph probe", "pass", summary + "\n\nDetails: " + details)
+        row.update({"summary": summary, "details": details, "kind": "glyph-pass"})
+        return row
