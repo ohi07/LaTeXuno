@@ -60,13 +60,15 @@ def files(p):
     return sorted(x.relative_to(p).as_posix() for x in p.rglob("*") if x.is_file() and not x.is_symlink() and x.suffix.lower() in TEXT | IMAGES and not any(part.startswith(".") or part == "build" for part in x.relative_to(p).parts))
 
 def atomic_write(path, data):
-    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as f:
-        tmp = Path(f.name)
-        f.write(data)
+    tmp = None
     try:
+        with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as f:
+            tmp = Path(f.name)
+            f.write(data)
         os.replace(tmp, path)
     finally:
-        tmp.unlink(missing_ok=True)
+        if tmp is not None:
+            tmp.unlink(missing_ok=True)
 
 def import_zip(name, data):
     dest = safe(ROOT, name)
@@ -153,15 +155,42 @@ def import_image(p, name, data):
 def compiler_status():
     return {"latexmk": bool(shutil.which("latexmk")), "engines": {name: bool(shutil.which(name)) for name in ENGINES}}
 
+def build_location(p):
+    """Advisory only; do not return private absolute paths."""
+    location = p.resolve()
+    if location.is_relative_to(Path(tempfile.gettempdir()).resolve()):
+        return "This project is in a temporary folder. Consider a permanent workspace before relying on saved files."
+    if location.is_relative_to((Path.home() / "Downloads").resolve()):
+        return "This project is in Downloads. Consider a dedicated workspace to keep your files easy to find."
+    return ""
+
+def validate_entrypoint(p, entry):
+    source = safe(p, entry)
+    if source.suffix.lower() != ".tex":
+        raise ValueError("Select an existing TeX entrypoint")
+    try:
+        if not stat.S_ISREG(source.stat().st_mode):
+            raise ValueError("Select an existing TeX entrypoint")
+    except FileNotFoundError:
+        raise ValueError("The selected TeX file is missing. Select an existing entrypoint.") from None
+    except OSError:
+        raise ValueError("Cannot read the selected TeX file. Check its permissions and retry.") from None
+
+def check_output_writable(p):
+    try:
+        with tempfile.NamedTemporaryFile(dir=p, prefix=".latexuno-write-check-"):
+            pass
+    except OSError:
+        raise ValueError("Cannot write the PDF in this project. Check workspace permissions or free space and retry.") from None
+
 def compile_project(p, entry="main.tex", compiler="pdflatex", cancel_event=None):
     if compiler not in ENGINES:
         raise ValueError("Unsupported compiler")
+    validate_entrypoint(p, entry)
+    check_output_writable(p)
     if not shutil.which(compiler):
         raise ValueError("Selected compiler is not installed: "+compiler)
     mode, option = ENGINES[compiler]
-    source = safe(p, entry)
-    if source.suffix.lower() != ".tex" or not source.is_file():
-        raise ValueError("Select an existing TeX entrypoint")
     engine = shutil.which("latexmk")
     if not engine:
         raise ValueError("Install TeX Live or MiKTeX with latexmk and Perl; restart LaTeXuno.")
@@ -193,7 +222,10 @@ def compile_project(p, entry="main.tex", compiler="pdflatex", cancel_event=None)
         if reason != "finished":
             result["log"] += "\nBuild cancelled." if reason=="cancelled" else "\nBuild exceeded 120-second safety timeout."
         elif code == 0 and (work / "latexuno-output.pdf").is_file():
-            atomic_write(p / ".preview.pdf", (work / "latexuno-output.pdf").read_bytes())
+            try:
+                atomic_write(p / ".preview.pdf", (work / "latexuno-output.pdf").read_bytes())
+            except OSError:
+                raise ValueError("Could not save the new PDF. Check workspace permissions or free space and retry.") from None
             result["ok"] = True
         return result
 
@@ -242,6 +274,8 @@ class Handler(BaseHTTPRequestHandler):
                 if u.path == "/api/projects":
                     return self.send(sorted(x.name for x in ROOT.iterdir() if x.is_dir() and not x.is_symlink()))
                 p = project(q["project"])
+                if u.path == "/api/build-location":
+                    return self.send({"warning":build_location(p)})
                 if u.path == "/api/citations":
                     result = []
                     for name in files(p):
@@ -342,8 +376,11 @@ class Handler(BaseHTTPRequestHandler):
                     f = safe(p,b["file"])
                     if f.suffix.lower() not in TEXT or any(x=="build" for x in f.relative_to(p).parts):
                         raise ValueError("Unsupported text file")
-                    f.parent.mkdir(parents=True,exist_ok=True)
-                    atomic_write(f, b["text"].encode("utf-8"))
+                    try:
+                        f.parent.mkdir(parents=True,exist_ok=True)
+                        atomic_write(f, b["text"].encode("utf-8"))
+                    except OSError:
+                        raise ValueError("Cannot save this file. Check workspace permissions or free space and retry.") from None
                     return self.send({"ok":True})
                 if self.path == "/api/image":
                     data = base64.b64decode(b["data"],validate=True)
