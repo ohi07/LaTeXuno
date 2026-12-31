@@ -28,6 +28,13 @@ class PreflightTests(unittest.TestCase):
                 app.compile_project(self.project, "missing.tex")
             which.assert_not_called()
 
+    def test_entrypoint_permission_error(self):
+        with patch("app.Path.open", side_effect=PermissionError("private path")), patch("app.shutil.which") as which:
+            with self.assertRaisesRegex(ValueError, "Cannot read") as err:
+                app.compile_project(self.project)
+            self.assertNotIn("private path", str(err.exception))
+            which.assert_not_called()
+
     def test_output_preflight_blocks_compiler(self):
         with patch("app.tempfile.NamedTemporaryFile", side_effect=PermissionError("private path")), patch("app.builds.execute") as execute:
             with self.assertRaisesRegex(ValueError, "Cannot write the PDF") as err:
@@ -48,6 +55,13 @@ class PreflightTests(unittest.TestCase):
     def test_failed_build_preserves_preview(self):
         with patch("app.shutil.which", return_value="compiler"), patch("app.builds.execute", return_value=(1, b"error", "finished")):
             self.assertFalse(app.compile_project(self.project)["ok"])
+        self.assertEqual(self.preview.read_bytes(), b"old PDF")
+
+    def test_cancelled_build_preserves_preview(self):
+        with patch("app.shutil.which", return_value="compiler"), patch("app.builds.execute", return_value=(1, b"", "cancelled")):
+            result = app.compile_project(self.project)
+            self.assertFalse(result["ok"])
+            self.assertTrue(result["cancelled"])
         self.assertEqual(self.preview.read_bytes(), b"old PDF")
 
     def test_failed_publish_preserves_preview(self):
