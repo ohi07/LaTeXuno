@@ -22,6 +22,7 @@ import builds
 import doctor
 import multilingual
 import workspace_tools
+import review
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlsplit, parse_qs
 
@@ -29,7 +30,7 @@ ROOT = Path.home() / "LaTeXuno"
 WEB = Path(__file__).parent / "web"
 TOKEN = secrets.token_urlsafe(32)
 LOCK = threading.RLock()
-TEXT = {".tex", ".bib", ".sty", ".cls", ".txt", ".md", ".csv", ".bst", ".def", ".cfg", ".dat", ".tikz", ".ltx"}
+TEXT = {".tex", ".bib", ".sty", ".cls", ".txt", ".md", ".csv", ".bst", ".def", ".cfg", ".dat", ".tikz", ".ltx", ".bbl", ".bbx", ".cbx", ".lbx", ".pgf", ".ist", ".clo"}
 IMAGES = {".png", ".jpg", ".jpeg", ".pdf"}
 START = r"""\documentclass{article}
 \usepackage{graphicx}
@@ -298,6 +299,12 @@ class Handler(BaseHTTPRequestHandler):
                 if u.path == "/api/projects":
                     return self.send(sorted(x.name for x in ROOT.iterdir() if x.is_dir() and not x.is_symlink()))
                 p = project(q["project"])
+                if u.path == "/api/review":
+                    name = q["file"]
+                    path = safe(p,name)
+                    if path.suffix.lower() not in TEXT or name not in files(p):
+                        raise ValueError("Choose an existing source file.")
+                    return self.send(review.compare(review.read(p),name,review.source(path)))
                 if u.path == "/api/settings":
                     names, sources = diagnostic_sources(p)
                     result = workspace_tools.root_options(names, sources, workspace_tools.read_settings(p))
@@ -366,7 +373,7 @@ class Handler(BaseHTTPRequestHandler):
                     if "/" in name:
                         raise ValueError("Use a single project name")
                     p = safe(ROOT,name)
-                    source = research.template(b["template"]) if b.get("template") else START
+                    source = research.template(b["template"], size=b.get("poster_size","a0"), orientation=b.get("orientation","landscape"), width=b.get("width"), height=b.get("height"), aspect=b.get("aspect","16:9")) if b.get("template") else START
                     p.mkdir()
                     (p/"main.tex").write_text(source,encoding="utf-8")
                     if b.get("template"):
@@ -376,6 +383,47 @@ class Handler(BaseHTTPRequestHandler):
                 if self.path == "/api/import":
                     return self.send(import_zip(b["project"], base64.b64decode(b["data"], validate=True)))
                 p = project(b["project"])
+                if self.path == "/api/review":
+                    name = b["file"]
+                    path = safe(p,name)
+                    if path.suffix.lower() not in TEXT or name not in files(p):
+                        raise ValueError("Choose an existing source file.")
+                    text = review.source(path)
+                    review.require_revision(text,b.get("revision"))
+                    state = review.read(p)
+                    action = b.get("action")
+                    if action == "comment":
+                        review.add_comment(state,name,text,b.get("line"),b.get("body"),b.get("author",""))
+                    elif action == "resolve":
+                        review.resolve_comment(state,name,b.get("id"),b.get("resolved"))
+                    elif action == "track":
+                        if name in state["baselines"]:
+                            raise ValueError("This source already has a review baseline.")
+                        state["baselines"][name] = text
+                    elif action == "accept":
+                        if name not in state["baselines"]:
+                            raise ValueError("Start tracking first.")
+                        state["baselines"][name] = text
+                    elif action == "stop":
+                        if name not in state["baselines"]:
+                            raise ValueError("Start tracking first.")
+                        del state["baselines"][name]
+                    elif action == "restore-copy":
+                        if name not in state["baselines"]:
+                            raise ValueError("Start tracking first.")
+                        target = safe(p,b["target"])
+                        if target.parent != path.parent or target.suffix.lower() != path.suffix.lower() or target.relative_to(p).as_posix() != b["target"] or any(part=="build" for part in target.relative_to(p).parts):
+                            raise ValueError("Choose a new filename beside this source, with the same extension.")
+                        try:
+                            with target.open("xb") as out:
+                                out.write(state["baselines"][name].encode("utf-8"))
+                        except FileExistsError:
+                            raise ValueError("Choose a new filename that does not exist.") from None
+                        return self.send({"file":target.relative_to(p).as_posix()})
+                    else:
+                        raise ValueError("Unknown review action.")
+                    review.write(p,state,atomic_write)
+                    return self.send(review.compare(state,name,text))
                 if self.path == "/api/search":
                     query = b.get("query", "")
                     workspace_tools.search_text({}, query)  # validate before reading any source
@@ -396,6 +444,19 @@ class Handler(BaseHTTPRequestHandler):
                     return self.send({"ok":True})
                 if self.path == "/api/doi":
                     return self.send({"bib":research.lookup_doi(b["doi"])})
+                if self.path == "/api/ris-import":
+                    name = b["name"]
+                    f = safe(p,name)
+                    if "/" in name or f.parent.resolve() != p.resolve() or f.suffix.lower() != ".bib" or f.exists() or f.is_symlink():
+                        raise ValueError("Choose a new .bib filename")
+                    sources, omitted = workspace_tools.bounded_text(p, files(p), safe, {".bib"})
+                    if omitted:
+                        raise ValueError("Some references could not be scanned safely; import BibTeX manually.")
+                    existing = {e["key"] for value in sources.values() for e in research.entries(value)}
+                    content = research.ris_to_bib(b["text"], existing)
+                    with f.open("xb") as stream:
+                        stream.write(content.encode("utf-8"))
+                    return self.send({"file":name,"count":len(research.entries(content))})
                 if self.path == "/api/bib-import":
                     name = b["name"]
                     f = safe(p,name)

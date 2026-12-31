@@ -27,7 +27,7 @@ function refreshEditor(){
 function position(){const p=editor.value.slice(0,editor.selectionStart).split("\n");$("position").textContent="Ln "+p.length+", Col "+(p.at(-1).length+1)+" · "+editor.value.trim().split(/\s+/).filter(Boolean).length+" words (source)";}
 editor.addEventListener("scroll",()=>{$("highlight").scrollTop=editor.scrollTop;$("highlight").scrollLeft=editor.scrollLeft;});
 editor.addEventListener("click",position);editor.addEventListener("keyup",position);
-editor.addEventListener("keydown",e=>{if(e.key==="Tab"&&!busy){e.preventDefault();insert("  ");}});
+editor.addEventListener("keydown",e=>{if(e.key==="Tab"&&!e.shiftKey&&!busy){e.preventDefault();insert("  ");}});
 
 async function run(fn){if(busy)return;busy=true;editor.readOnly=true;$("entry").disabled=$("compiler").disabled=true;try{await fn();}catch(e){status(e.message);$("log").textContent=e.message;}finally{busy=false;editor.readOnly=false;$("entry").disabled=$("compiler").disabled=false;}}
 async function save(){if(!file||!dirty)return;const value=editor.value;await api("/api/save",{file,text:value});if(editor.value===value)changed(false);status("Saved");}
@@ -49,7 +49,7 @@ async function rememberBuild(){
  rootInfo.missing=false;rootInfo.confirmed=true;rootInfo.compiler=$("compiler").value;rootMessage();status("Build preferences saved");
 }
 function renderFiles(){$("files").replaceChildren();for(const name of names.filter(n=>n.toLowerCase().includes($("filter").value.toLowerCase()))){const btn=document.createElement("button");btn.textContent=name;btn.classList.toggle("active",name===file);btn.onclick=()=>run(()=>open(name));$("files").append(btn);}}
-async function open(name){await save();if(!/\.(tex|bib|sty|cls|txt|md|csv|bst|def|cfg|dat|tikz|ltx)$/i.test(name)){window.open(url("/api/file",{file:name}),"_blank","noopener");return;}const d=await api("/api/file",null,{file:name});file=name;editor.value=d.text;editor.disabled=false;$("filename").textContent=name;changed(false);await list();}
+async function open(name){await save();if(!/\.(tex|bib|sty|cls|txt|md|csv|bst|def|cfg|dat|tikz|ltx|bbl|bbx|cbx|lbx|pgf|ist|clo)$/i.test(name)){window.open(url("/api/file",{file:name}),"_blank","noopener");return;}const d=await api("/api/file",null,{file:name});file=name;editor.value=d.text;editor.disabled=false;$("filename").textContent=name;changed(false);await list();}
 async function switchProject(name){await save();clearGlyphProbe();project=name;file="";rootInfo={};editor.value="";changed(false);names=[];renderFiles();$("entry").replaceChildren();editor.disabled=true;$("filename").textContent="No file open";$("pdf").hidden=true;$("pdf").removeAttribute("src");$("pdfLink").removeAttribute("href");$("empty").hidden=false;$("previewStatus").textContent="";$("workspaceWarning").textContent="";if(project){try{$("workspaceWarning").textContent=(await api("/api/build-location")).warning||"";}catch(e){/* Advisory only. */}try{rootInfo=await api("/api/settings");}catch(e){status("Could not load build preferences");}
   $("compiler").value=rootInfo.compiler||defaultCompiler;
   if(rootInfo.compiler&&[...$("compiler").options].some(o=>o.value===rootInfo.compiler&&o.disabled))status("Remembered compiler is not installed. Choose another or repair TeX.");
@@ -57,7 +57,14 @@ async function switchProject(name){await save();clearGlyphProbe();project=name;f
  }else rootMessage();}
 async function projects(select){const names=await api("/api/projects");$("projects").replaceChildren(new Option("Select project",""),...names.map(n=>new Option(n,n)));$("projects").value=select||names[0]||"";if($("projects").value)await switchProject($("projects").value);}
 $("projects").onchange=()=>{const next=$("projects").value;run(async()=>{try{await switchProject(next);}finally{$("projects").value=project;}});};
-$("create").onclick=()=>run(async()=>{if(!await dialog("projectDialog"))return;const name=$("projectName").value.trim();if(!name)return;await save();await api("/api/create",{project:name,template:$("template").value});await projects(name);});
+function templateOptions(){
+ const choice=$("template").value, custom=$("posterSize").value==="custom";
+ $("posterOptions").hidden=choice!=="poster";$("slideOptions").hidden=choice!=="slides";
+ $("posterCustom").hidden=!custom;$("posterOrientation").hidden=custom;
+ $("templateHint").textContent=({ieee:"Requires IEEEtran. Original draft starter; verify conference rules.",acm:"Requires acmart. Original non-ACM draft; use official instructions for submission.",springer:"Requires llncs. Verify the venue's current instructions.",elsevier:"Requires elsarticle. Verify journal requirements.",dissertation:"Generic dissertation structure; check university formatting.",poster:"Physical dimensions are set in the source. Confirm the event's required size.",slides:"Requires Beamer."})[choice]||"";
+}
+$("template").onchange=$("posterSize").onchange=templateOptions;
+$("create").onclick=()=>run(async()=>{templateOptions();if(!await dialog("projectDialog"))return;const name=$("projectName").value.trim();if(!name)return;await save();await api("/api/create",{project:name,template:$("template").value,poster_size:$("posterSize").value,orientation:$("orientation").value,width:$("posterWidth").value,height:$("posterHeight").value,aspect:$("slideAspect").value});await projects(name);});
 $("newfile").onclick=()=>run(async()=>{if(!project)throw Error("Create a project first");const name=prompt("File path, e.g. sections/method.tex");if(!name)return;await save();if((await api("/api/files")).includes(name))throw Error("File already exists");await api("/api/save",{file:name,text:""});await open(name);});
 editor.oninput=()=>changed(true);
 window.addEventListener("beforeunload",e=>{if(dirty){e.preventDefault();e.returnValue="";}});
@@ -84,10 +91,22 @@ $("compile").onclick=()=>run(async()=>{
 $("export").onclick=()=>run(async()=>{if(!project)throw Error("Select a project");await save();location.href=url("/api/export");});
 function insert(t){if(!file)return;editor.setRangeText(t,editor.selectionStart,editor.selectionEnd,"end");changed(true);editor.focus();}
 const snippets={section:"\\section{New section}\n",bold:"\\textbf{Text}",math:"\\begin{equation}\n E = mc^2\n\\end{equation}\n",table:"\\begin{tabular}{lc}\nMethod & Score \\\\\nBaseline & 0.85 \\\\\n\\end{tabular}\n"};
-document.querySelectorAll("[data-insert]").forEach(b=>b.onclick=()=>{if(!busy)insert(snippets[b.dataset.insert]);});
+function wrapSelection(command){if(busy||!file||!/\.tex$/i.test(file))return;const selected=editor.value.slice(editor.selectionStart,editor.selectionEnd);insert("\\"+command+"{"+(selected||"Text")+"}");}
+document.querySelectorAll("[data-insert]").forEach(b=>b.onclick=()=>{if(!busy){if(b.dataset.insert==="bold")wrapSelection("textbf");else insert(snippets[b.dataset.insert]);}});
+$("italic").onclick=()=>wrapSelection("textit");
+$("underline").onclick=()=>wrapSelection("underline");
 function read64(f){if(f.size>21_000_000)throw Error("File exceeds 21 MB upload limit");return new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result.split(",")[1]);r.onerror=()=>reject(r.error||Error("Could not read file"));r.readAsDataURL(f);});}
 function dialog(id){const d=$(id);return new Promise(resolve=>{d.returnValue="cancel";d.addEventListener("close",()=>resolve(d.returnValue==="ok"),{once:true});d.showModal();});}
 function escapeTex(v){return v.replace(/[\\{}%&#_$~^]/g,c=>({"\\":"\\textbackslash{}","~":"\\textasciitilde{}","^":"\\textasciicircum{}"}[c]||"\\"+c));}
+function figureMarkup(path,label=""){
+ const image="  \\includegraphics[width="+Number($("width").value)/100+"\\linewidth]{"+path+"}\n";
+ const caption=escapeTex($("caption").value), tag=label?"  \\label{"+label+"}\n":"";
+ // Standard floats are not supported inside the poster's multicols layout.
+ if(editor.value.includes("% Original LaTeXuno research poster starter.")){
+  return "\n\\begin{center}\n"+image+"  \\captionof{figure}{"+caption+"}\n"+tag+"\\end{center}\n";
+ }
+ return "\n\\begin{figure}["+$("placement").value+"]\n  \\centering\n"+image+"  \\caption{"+caption+"}\n"+tag+"\\end{figure}\n";
+}
 async function upload(f){
  if(!project||!file||!/\.tex$/i.test(file))throw Error("Open a project and TeX file first");
  const extension=f.name.match(/\.(png|jpe?g|pdf)$/i);
@@ -105,7 +124,7 @@ async function upload(f){
   result=await api("/api/image",{name,data});
  }
  const previous=editor.value,start=editor.selectionStart,end=editor.selectionEnd;
- insert("\n\\begin{figure}["+$("placement").value+"]\n  \\centering\n  \\includegraphics[width="+Number($("width").value)/100+"\\linewidth]{"+result.file+"}\n  \\caption{"+escapeTex($("caption").value)+"}\n  \\label{"+result.label+"}\n\\end{figure}\n");
+ insert(figureMarkup(result.file,result.label));
  try{await save();}
  catch(e){
   editor.value=previous;editor.setSelectionRange(start,end);changed(false);
@@ -124,7 +143,7 @@ $("assets").onclick=()=>run(async()=>{
  const selected=$("assetSelect").value;
  if(!assets.includes(selected))throw Error("Select a project figure");
  if(!await dialog("figureDialog"))return;
- insert("\n\\begin{figure}["+ $("placement").value+"]\n  \\centering\n  \\includegraphics[width="+Number($("width").value)/100+"\\linewidth]{"+selected+"}\n  \\caption{"+escapeTex($("caption").value)+"}\n\\end{figure}\n");
+ insert(figureMarkup(selected));
  status("Existing figure inserted; add a unique label if needed");
 });
 editor.addEventListener("paste",e=>{
@@ -154,7 +173,20 @@ const extraSnippets={
  inlineMath:"$x$", reference:"\\ref{label}", citation:"\\cite{key}",
  label:"\\label{label}", emphasis:"\\emph{Text}", input:"\\input{sections/file}"
 };
-$("commands").onclick=()=>run(async()=>{if(!file||!/\.tex$/i.test(file))throw Error("Open a TeX file first");if(await dialog("commandDialog")){const snippet=extraSnippets[$("commandSelect").value];if(typeof snippet==="string")insert(snippet);}});
+$("commands").onclick=()=>run(async()=>{
+ if(!file||!/\.tex$/i.test(file))throw Error("Open a TeX file first");
+ const end=editor.selectionStart, prefix=editor.selectionStart===editor.selectionEnd?editor.value.slice(0,end).match(/\\[A-Za-z]+$/)?.[0]:null;
+ const options=$("commandSelect");
+ const matches=Object.keys(extraSnippets).filter(key=>prefix&&extraSnippets[key].startsWith(prefix));
+ if(matches.length)options.value=matches[0];
+ if(await dialog("commandDialog")){
+  const snippet=extraSnippets[options.value];
+  if(typeof snippet==="string"){
+   if(prefix&&snippet.startsWith(prefix))editor.setSelectionRange(end-prefix.length,end);
+   insert(snippet);
+  }
+ }
+});
 editor.addEventListener("keydown",e=>{if((e.ctrlKey||e.metaKey)&&e.code==="Space"&&!busy){e.preventDefault();$("commands").onclick();}});
 
 $("image").onchange=e=>{const f=e.target.files[0];if(f)run(()=>upload(f));e.target.value="";};
@@ -165,7 +197,7 @@ async function loadCitations(){citations=await api("/api/citations");showCitatio
 $("references").onclick=()=>run(async()=>{if(!project)throw Error("Choose a project");await save();await loadCitations();$("citationReport").replaceChildren();$("refsStatus").textContent="";$("refsDialog").showModal();});
 $("citationSearch").oninput=showCitations;
 $("importBib").onclick=()=>$("bibFile").click();
-$("bibFile").onchange=e=>{const f=e.target.files[0];e.target.value="";if(f)run(async()=>{try{if(f.size>5_000_000)throw Error("BibTeX file exceeds 5 MB");await save();await api("/api/bib-import",{name:f.name,text:await f.text()});await list();await loadCitations();$("refsStatus").textContent="Imported "+f.name+"; include it with a bibliography command.";}catch(e){$("refsStatus").textContent=e.message;}});};
+$("bibFile").onchange=e=>{const f=e.target.files[0];e.target.value="";if(f)run(async()=>{try{if(f.size>5_000_000)throw Error("Reference file exceeds 5 MB");await save();const ris=/\.ris$/i.test(f.name), name=ris?f.name.replace(/\.ris$/i,"-imported.bib"):f.name;await api(ris?"/api/ris-import":"/api/bib-import",{name,text:await f.text()});await list();await loadCitations();$("refsStatus").textContent="Imported "+name+"; include it with a bibliography command.";}catch(e){$("refsStatus").textContent=e.message;}});};
 $("closeRefs").onclick=()=>$("refsDialog").close();
 $("lookup").onclick=()=>run(async()=>{if(!confirm("Send this DOI to Crossref? No document text is sent."))return;$("refsStatus").textContent="Looking up DOI…";try{const d=await api("/api/doi",{doi:$("doi").value});$("bib").value=d.bib;$("refsStatus").textContent="Review metadata before adding.";}catch(e){$("refsStatus").textContent=e.message;}});
 $("addRef").onclick=()=>run(async()=>{try{await save();const d=await api("/api/reference",{bib:$("bib").value});if(file==="references.bib")await open(file);await list();await loadCitations();$("refsStatus").textContent="Added "+d.key;}catch(e){$("refsStatus").textContent=e.message;}});
@@ -192,6 +224,57 @@ $("checkCitations").onclick=()=>run(async()=>{
  for(const item of d.findings){const b=document.createElement("button");b.textContent=(item.kind==="duplicate"?"Duplicate key: ":"Missing key: ")+item.key+" — "+item.file+(item.line?":"+item.line:"")+(item.other?" (also "+item.other+")":"");b.onclick=()=>run(async()=>{$("refsDialog").close();await jumpTo(item.file,item.line||1);});box.append(b);}
  }catch(e){$("refsStatus").textContent=e.message;}
 });
+let reviewData=null, reviewFile="";
+function renderReview(d){
+ reviewData=d;
+ $("reviewTrack").disabled=d.tracked;$("reviewAccept").disabled=!d.changed;
+ $("reviewCopy").disabled=!d.tracked;$("reviewStop").disabled=!d.tracked;
+ $("reviewState").textContent=!d.tracked?"No baseline. Start tracking to compare future saved changes.":d.changed?"Saved source differs from the baseline.":"No changes from the baseline.";
+ if(d.truncated)$("reviewState").textContent+=" Diff display limit reached; compare the baseline copy for details.";
+ const diff=$("reviewDiff");diff.replaceChildren();
+ for(const row of d.diff){const span=document.createElement("span");span.className=row.startsWith("+")?"diff-add":row.startsWith("-")?"diff-remove":"";span.textContent=row.endsWith("\n")?row:row+"\n";diff.append(span);}
+ const box=$("reviewComments");box.replaceChildren();
+ if(!d.comments.length){box.textContent="No comments on this file.";}
+ for(const c of d.comments){
+  const item=document.createElement("div");item.className="review-comment";
+  const title=document.createElement("strong");title.textContent=c.author+" · line "+c.line+(c.resolved?" · resolved":"")+(c.stale?" · source changed; verify anchor":"");
+  const text=document.createElement("p");text.textContent=c.body;
+  const jump=document.createElement("button");jump.textContent="Go to line";jump.disabled=c.stale;jump.onclick=()=>run(async()=>{$("reviewDialog").close();await jumpTo(reviewFile,c.line);});
+  const resolve=document.createElement("button");resolve.textContent=c.resolved?"Reopen":"Resolve";resolve.onclick=()=>run(()=>reviewAction("resolve",{id:c.id,resolved:!c.resolved}));
+  item.append(title,text,jump,resolve);box.append(item);
+ }
+}
+async function loadReview(){await save();const d=await api("/api/review",null,{file:reviewFile});renderReview(d);}
+async function reviewAction(action,extra={}){
+ if(!reviewData||file!==reviewFile)return;
+ try{
+  await save();
+  const d=await api("/api/review",{file:reviewFile,revision:reviewData.revision,action,...extra});
+  if(action==="restore-copy"){await list();$("reviewStatus").textContent="Recovered "+d.file+". Original source unchanged.";return;}
+  renderReview(d);$("reviewStatus").textContent="Review updated";
+ }catch(e){$("reviewStatus").textContent=e.message;}
+}
+$("review").onclick=()=>run(async()=>{
+ if(!project||!file)throw Error("Open a source file first.");
+ reviewFile=file;reviewData=null;$("reviewFile").textContent=reviewFile;$("reviewStatus").textContent="";
+ $("reviewLine").value=String(editor.value.slice(0,editor.selectionStart).split("\n").length);$("reviewBody").value="";
+ await loadReview();$("reviewDialog").showModal();
+});
+$("reviewAdd").onclick=()=>run(async()=>{
+ const old=reviewData?.comments.length;
+ await reviewAction("comment",{line:Number($("reviewLine").value),body:$("reviewBody").value,author:$("reviewAuthor").value});
+ if(reviewData?.comments.length>old)$("reviewBody").value="";
+});
+$("reviewTrack").onclick=()=>run(()=>reviewAction("track"));
+$("reviewAccept").onclick=()=>run(async()=>{if(confirm("Accept all saved changes in this file as the new review baseline?"))await reviewAction("accept");});
+$("reviewStop").onclick=()=>run(async()=>{if(confirm("Stop tracking this file and discard its review baseline? Comments remain."))await reviewAction("stop");});
+$("reviewCopy").onclick=()=>run(async()=>{
+ const at=reviewFile.lastIndexOf("."), suggestion=reviewFile.slice(0,at)+"-baseline"+reviewFile.slice(at);
+ const target=prompt("Recover baseline into a NEW source file (current source is not changed)",suggestion);
+ if(target)await reviewAction("restore-copy",{target});
+});
+$("reviewRefresh").onclick=()=>run(async()=>{try{await loadReview();$("reviewStatus").textContent="Review refreshed";}catch(e){$("reviewStatus").textContent=e.message;}});
+$("reviewClose").onclick=()=>$("reviewDialog").close();
 async function loadHistory(){const items=await api("/api/history");$("historyList").replaceChildren();for(const h of items){const p=document.createElement("p");p.textContent=h.id+" · "+h.date+" · "+h.message;const b=document.createElement("button");b.textContent="Restore as new project";b.onclick=()=>run(async()=>{const name=prompt("New project name",project+"-restored");if(!name)return;if(!confirm("Restore this snapshot into a new project? Your current project will not be changed."))return;await save();await api("/api/restore-snapshot",{snapshot:h.id,name});$("historyDialog").close();await projects(name);status("Snapshot restored into new project");});p.append(b);$("historyList").append(p);}}
 $("history").onclick=()=>run(async()=>{if(!project)throw Error("Choose a project");await save();await loadHistory();$("historyDialog").showModal();});
 $("snapshot").onclick=()=>run(async()=>{try{await save();const d=await api("/api/snapshot",{message:$("snapshotMessage").value});await loadHistory();$("historyStatus").textContent=d.changed?"Snapshot created":"No changes since last snapshot";}catch(e){$("historyStatus").textContent=e.message;}});

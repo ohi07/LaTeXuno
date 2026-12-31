@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Research utilities for LaTeXuno. No third-party Python dependencies."""
 import json
+import academic
 import os
 import re
 import shutil
@@ -19,7 +20,9 @@ TEMPLATES = {
     "notes": ("article", "Lecture Notes", ["Overview", "Key Concepts", "Examples"]),
 }
 
-def template(name):
+def template(name, **options):
+    if name in academic.TEMPLATES:
+        return academic.template(name, **options)
     if name not in TEMPLATES:
         raise ValueError("Unknown template")
     cls, title, sections = TEMPLATES[name]
@@ -50,6 +53,56 @@ def doi_to_bib(doi, metadata):
               ("journal" if kind=="article" else "booktitle"):container, "volume":metadata.get("volume",""),
               "number":metadata.get("issue",""), "pages":metadata.get("page",""), "publisher":metadata.get("publisher",""), "doi":doi}
     return "@"+kind+"{"+key+",\n"+",\n".join("  "+k+" = {"+tex_escape(v)+"}" for k,v in fields.items() if v)+"\n}\n"
+
+def ris_to_bib(text, existing=()):
+    """Convert a bounded RIS export locally; no remote reference service."""
+    if not isinstance(text, str) or len(text.encode("utf-8")) > 5_000_000:
+        raise ValueError("RIS export exceeds 5 MB.")
+    records, record = [], None
+    for line in text.lstrip("\ufeff").splitlines():
+        match = re.fullmatch(r"([A-Z0-9]{2})  -\s*(.*)", line)
+        if not match:
+            continue
+        tag, value = match.groups()
+        if tag == "TY":
+            if record is not None:
+                raise ValueError("Incomplete RIS record.")
+            record = {"TY": [value]}
+        elif tag == "ER" and record is not None:
+            records.append(record)
+            record = None
+            if len(records) > 1000:
+                raise ValueError("Import at most 1,000 references at once.")
+        elif record is not None:
+            record.setdefault(tag, []).append(value)
+    if record is not None or not records:
+        raise ValueError("No complete RIS records found.")
+    used, output = set(existing), []
+    for record in records:
+        def first(*tags):
+            return next((record[t][0] for t in tags if record.get(t)), "")
+        authors = record.get("AU", record.get("A1", []))
+        year = re.search(r"\b\d{4}\b", first("PY", "Y1"))
+        year = year.group() if year else ""
+        stem = re.sub(r"[^A-Za-z0-9]", "", authors[0].split(",")[0]) if authors else ""
+        base = (stem.lower() or "ref") + year
+        key, n = base, 2
+        while key in used:
+            key = base + str(n)
+            n += 1
+        used.add(key)
+        kind = {"JOUR":"article", "BOOK":"book", "CHAP":"incollection",
+                "CONF":"inproceedings", "CPAPER":"inproceedings"}.get(first("TY"), "misc")
+        fields = {"title":first("TI","T1"), "author":" and ".join(authors),
+                  "year":year, "doi":first("DO"), "volume":first("VL"),
+                  "number":first("IS"), "publisher":first("PB"),
+                  "pages":"--".join(filter(None,[first("SP"),first("EP")])),
+                  ("journal" if kind=="article" else "booktitle"):first("JO","JF","T2")}
+        if not fields["title"]:
+            raise ValueError("A RIS record has no title; check the export.")
+        output.append("@"+kind+"{"+key+",\n"+",\n".join(
+            "  "+k+" = {"+tex_escape(v)+"}" for k,v in fields.items() if v)+"\n}")
+    return "\n\n".join(output)+"\n"
 
 def lookup_doi(doi):
     doi = doi.strip()
