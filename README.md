@@ -36,7 +36,7 @@ LaTeXuno is built for students, researchers and anyone who wants a convenient, f
 | --- | --- |
 | First PR / frontend | Keyboard and screen-reader verification of the updated dialog labels ([#2](https://github.com/ohi07/LaTeXuno/issues/2)) |
 | Python / JavaScript | Review root persistence ([#5](https://github.com/ohi07/LaTeXuno/issues/5)); help with advanced completion and SyncTeX |
-| TeX and multilingual QA | [#8 Bangla, Arabic and Devanagari rendering](https://github.com/ohi07/LaTeXuno/issues/8), [#19 Portable package and desktop testing](https://github.com/ohi07/LaTeXuno/issues/19), [#22 Citation browser QA](https://github.com/ohi07/LaTeXuno/issues/22) |
+| TeX and multilingual QA | [#8 Bangla, Arabic and Devanagari rendering](https://github.com/ohi07/LaTeXuno/issues/8), [#19 Portable package and desktop testing](https://github.com/ohi07/LaTeXuno/issues/19), [#22 Citation browser QA](https://github.com/ohi07/LaTeXuno/issues/22), [#26 Real-TeX CI](https://github.com/ohi07/LaTeXuno/issues/26), [#27 New workflow browser QA](https://github.com/ohi07/LaTeXuno/issues/27) |
 | Reviews | [#9 Troubleshooting PR](https://github.com/ohi07/LaTeXuno/pull/9) addresses assigned issue [#6](https://github.com/ohi07/LaTeXuno/issues/6). Other [open PRs](https://github.com/ohi07/LaTeXuno/pulls) also welcome constructive review. |
 
 Comment on an open issue with your proposed approach before starting, and check whether someone is already working on it. Open a small PR with reproducible checks or share a test report using a fictional project. See [CONTRIBUTING.md](CONTRIBUTING.md). For security concerns, use [SECURITY.md](SECURITY.md), not public exploit reports.
@@ -130,6 +130,8 @@ Last reviewed: 1 January 2027. These are proposed release milestones, not fixed 
 - v0.6: local root/engine preferences, explicit missing/ambiguous-root handling, root directives and persistent input labels.
 - v0.7: reuse images, paste clipboard image files, table alignment/header options and a keyboard-accessible command picker.
 - v0.8: bounded source search with jump-to-line, advisory citation-key diagnostics and snapshot recovery into a separate project.
+
+See [PR #25](https://github.com/ohi07/LaTeXuno/pull/25) for changes and cross-platform CI. Help with [real-TeX CI #26](https://github.com/ohi07/LaTeXuno/issues/26) and [new workflow browser QA #27](https://github.com/ohi07/LaTeXuno/issues/27), or join the [public GitHub Actions discussion #216986](https://github.com/orgs/community/discussions/216986).
 
 Release-ready status is deliberately separate from implementation. Real engine, browser, assistive-technology and platform QA must still be performed. SyncTeX, semantic completion and direct Zotero synchronization are not shipped.
 
