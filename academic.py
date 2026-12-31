@@ -38,7 +38,7 @@ def poster(size, orientation, width, height):
 % Confirm the required physical dimensions with your event organizer.
 \documentclass[12pt]{article}
 \usepackage[paperwidth="""+str(w)+r"""cm,paperheight="""+str(h)+r"""cm,margin=2cm]{geometry}
-\usepackage{graphicx,amsmath,xcolor,multicol}
+\usepackage{graphicx,amsmath,xcolor,multicol,caption}
 \pagestyle{empty}
 \setlength{\columnsep}{2cm}
 \setlength{\parindent}{0pt}
@@ -60,7 +60,7 @@ State your research question.
 \posterheading{Methodology}
 Describe the data and experimental design.
 \posterheading{Results}
-Insert your charts and findings here. Use the figure importer or \texttt{includegraphics}.
+Insert your charts and findings here. Use the figure importer for non-floating figures.
 \posterheading{Discussion}
 Interpret key findings, uncertainties and limitations.
 \posterheading{Conclusion}
