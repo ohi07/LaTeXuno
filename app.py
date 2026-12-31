@@ -21,6 +21,7 @@ import research
 import builds
 import doctor
 import multilingual
+import workspace_tools
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlsplit, parse_qs
 
@@ -152,6 +153,22 @@ def import_image(p, name, data):
             index += 1
     return {"file": target.relative_to(p).as_posix(), "label": label}
 
+def restore_snapshot(p, snapshot_id, name):
+    if not isinstance(snapshot_id, str) or not re.fullmatch(r"[a-f0-9]{4,40}", snapshot_id):
+        raise ValueError("Choose a listed snapshot")
+    if snapshot_id not in {item["id"] for item in research.history(p)}:
+        raise ValueError("Snapshot not found in recent history")
+    dest = safe(ROOT, name)
+    if "/" in name or dest.exists():
+        raise ValueError("Choose a new, unused project name")
+    with tempfile.TemporaryDirectory() as tmp:
+        archive = Path(tmp) / "snapshot.zip"
+        research.git_run(research.history_repo(p), "archive", "--format=zip",
+                         "--output="+str(archive), snapshot_id+":sources")
+        if archive.stat().st_size > 21_000_000:
+            raise ValueError("Snapshot exceeds the 21 MB restore limit")
+        return import_zip(name, archive.read_bytes())
+
 def compiler_status():
     return {"latexmk": bool(shutil.which("latexmk")), "engines": {name: bool(shutil.which(name)) for name in ENGINES}}
 
@@ -281,6 +298,15 @@ class Handler(BaseHTTPRequestHandler):
                 if u.path == "/api/projects":
                     return self.send(sorted(x.name for x in ROOT.iterdir() if x.is_dir() and not x.is_symlink()))
                 p = project(q["project"])
+                if u.path == "/api/settings":
+                    names, sources = diagnostic_sources(p)
+                    result = workspace_tools.root_options(names, sources, workspace_tools.read_settings(p))
+                    if result["compiler"] not in ENGINES:
+                        result["compiler"] = ""
+                    return self.send(result)
+                if u.path == "/api/citation-check":
+                    sources, omitted = workspace_tools.bounded_text(p, files(p), safe, {".tex",".bib"})
+                    return self.send(dict(workspace_tools.citation_report(sources), omitted=omitted))
                 if u.path == "/api/build-location":
                     return self.send({"warning":build_location(p)})
                 if u.path == "/api/citations":
@@ -350,6 +376,24 @@ class Handler(BaseHTTPRequestHandler):
                 if self.path == "/api/import":
                     return self.send(import_zip(b["project"], base64.b64decode(b["data"], validate=True)))
                 p = project(b["project"])
+                if self.path == "/api/search":
+                    query = b.get("query", "")
+                    workspace_tools.search_text({}, query)  # validate before reading any source
+                    sources, omitted = workspace_tools.bounded_text(p, files(p), safe, TEXT)
+                    results, truncated = workspace_tools.search_text(sources, query)
+                    return self.send({"results":results,"omitted":omitted,"truncated":truncated})
+                if self.path == "/api/settings":
+                    entry, compiler = b.get("entry", ""), b.get("compiler", "")
+                    if compiler not in ENGINES:
+                        raise ValueError("Unsupported compiler")
+                    if entry:
+                        validate_entrypoint(p, entry)
+                        if entry not in files(p):
+                            raise ValueError("Choose a project TeX file")
+                    elif not isinstance(entry, str):
+                        raise ValueError("Invalid entrypoint")
+                    atomic_write(workspace_tools.settings_path(p), json.dumps({"entry":entry,"compiler":compiler}).encode("utf-8"))
+                    return self.send({"ok":True})
                 if self.path == "/api/doi":
                     return self.send({"bib":research.lookup_doi(b["doi"])})
                 if self.path == "/api/bib-import":
@@ -377,6 +421,8 @@ class Handler(BaseHTTPRequestHandler):
                     old = f.read_text(encoding="utf-8") if f.exists() else ""
                     atomic_write(f,(old.rstrip()+"\n\n"+content.strip()+"\n").encode("utf-8"))
                     return self.send(new[0])
+                if self.path == "/api/restore-snapshot":
+                    return self.send(restore_snapshot(p, b["snapshot"], b["name"]))
                 if self.path == "/api/snapshot":
                     return self.send(research.snapshot(p,files(p),b.get("message","")))
                 if self.path == "/api/save":

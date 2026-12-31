@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 "use strict";
 const $=s=>document.getElementById(s), token=document.querySelector('meta[name=token]').content;
-let project="", file="", dirty=false, busy=false, timer, names=[];
+let project="", file="", dirty=false, busy=false, timer, names=[], rootInfo={}, defaultCompiler="pdflatex";
 const editor=$("editor");
 function url(path,extra={}){return path+"?"+new URLSearchParams({token,project,...extra});}
 async function api(path,body,extra={}){
@@ -29,11 +29,32 @@ editor.addEventListener("scroll",()=>{$("highlight").scrollTop=editor.scrollTop;
 editor.addEventListener("click",position);editor.addEventListener("keyup",position);
 editor.addEventListener("keydown",e=>{if(e.key==="Tab"&&!busy){e.preventDefault();insert("  ");}});
 
-async function run(fn){if(busy)return;busy=true;editor.readOnly=true;try{await fn();}catch(e){status(e.message);$("log").textContent=e.message;}finally{busy=false;editor.readOnly=false;}}
+async function run(fn){if(busy)return;busy=true;editor.readOnly=true;$("entry").disabled=$("compiler").disabled=true;try{await fn();}catch(e){status(e.message);$("log").textContent=e.message;}finally{busy=false;editor.readOnly=false;$("entry").disabled=$("compiler").disabled=false;}}
 async function save(){if(!file||!dirty)return;const value=editor.value;await api("/api/save",{file,text:value});if(editor.value===value)changed(false);status("Saved");}
-async function list(){names=await api("/api/files");const current=$("entry").value;$("entry").replaceChildren(...names.filter(n=>n.endsWith(".tex")).map(n=>new Option(n,n)));$("entry").value=names.includes(current)?current:names.includes("main.tex")?"main.tex":$("entry").options[0]?.value||"";renderFiles();}function renderFiles(){$("files").replaceChildren();for(const name of names.filter(n=>n.toLowerCase().includes($("filter").value.toLowerCase()))){const btn=document.createElement("button");btn.textContent=name;btn.classList.toggle("active",name===file);btn.onclick=()=>run(()=>open(name));$("files").append(btn);}}
+function rootMessage(){
+ const hint=rootInfo.hints?.[file], candidates=rootInfo.candidates||[];
+ $("rootHint").textContent=hint?"Root directive suggests "+hint+". Choose it if appropriate.":rootInfo.missing?"The remembered root is missing. Choose a new entrypoint.":!$("entry").value&&candidates.length>1?"Multiple possible roots: "+candidates.join(", ")+". Choose one.":!$("entry").value?"Choose the main TeX document before building.":"";
+}
+async function list(initial=false){
+ names=await api("/api/files");
+ const current=$("entry").value, tex=names.filter(n=>/\.tex$/i.test(n));
+ $("entry").replaceChildren(new Option("Choose root…",""),...tex.map(n=>new Option(n,n)));
+ const requested=initial?(rootInfo.entry||(!rootInfo.confirmed&&!rootInfo.missing?rootInfo.suggested:"")):current;
+ $("entry").value=tex.includes(requested)?requested:"";
+ rootMessage();renderFiles();
+}
+async function rememberBuild(){
+ if(!project)return;
+ await api("/api/settings",{entry:$("entry").value,compiler:$("compiler").value});
+ rootInfo.missing=false;rootInfo.confirmed=true;rootInfo.compiler=$("compiler").value;rootMessage();status("Build preferences saved");
+}
+function renderFiles(){$("files").replaceChildren();for(const name of names.filter(n=>n.toLowerCase().includes($("filter").value.toLowerCase()))){const btn=document.createElement("button");btn.textContent=name;btn.classList.toggle("active",name===file);btn.onclick=()=>run(()=>open(name));$("files").append(btn);}}
 async function open(name){await save();if(!/\.(tex|bib|sty|cls|txt|md|csv|bst|def|cfg|dat|tikz|ltx)$/i.test(name)){window.open(url("/api/file",{file:name}),"_blank","noopener");return;}const d=await api("/api/file",null,{file:name});file=name;editor.value=d.text;editor.disabled=false;$("filename").textContent=name;changed(false);await list();}
-async function switchProject(name){await save();clearGlyphProbe();project=name;file="";editor.value="";changed(false);names=[];renderFiles();$("entry").replaceChildren();editor.disabled=true;$("filename").textContent="No file open";$("pdf").hidden=true;$("pdf").removeAttribute("src");$("pdfLink").removeAttribute("href");$("empty").hidden=false;$("previewStatus").textContent="";$("workspaceWarning").textContent="";if(project){try{$("workspaceWarning").textContent=(await api("/api/build-location")).warning||"";}catch(e){/* Advisory only. */}await list();if($("entry").value)await open($("entry").value);}}
+async function switchProject(name){await save();clearGlyphProbe();project=name;file="";rootInfo={};editor.value="";changed(false);names=[];renderFiles();$("entry").replaceChildren();editor.disabled=true;$("filename").textContent="No file open";$("pdf").hidden=true;$("pdf").removeAttribute("src");$("pdfLink").removeAttribute("href");$("empty").hidden=false;$("previewStatus").textContent="";$("workspaceWarning").textContent="";if(project){try{$("workspaceWarning").textContent=(await api("/api/build-location")).warning||"";}catch(e){/* Advisory only. */}try{rootInfo=await api("/api/settings");}catch(e){status("Could not load build preferences");}
+  $("compiler").value=rootInfo.compiler||defaultCompiler;
+  if(rootInfo.compiler&&[...$("compiler").options].some(o=>o.value===rootInfo.compiler&&o.disabled))status("Remembered compiler is not installed. Choose another or repair TeX.");
+  await list(true);const first=$("entry").value||names.find(n=>/\.tex$/i.test(n));if(first)await open(first);
+ }else rootMessage();}
 async function projects(select){const names=await api("/api/projects");$("projects").replaceChildren(new Option("Select project",""),...names.map(n=>new Option(n,n)));$("projects").value=select||names[0]||"";if($("projects").value)await switchProject($("projects").value);}
 $("projects").onchange=()=>{const next=$("projects").value;run(async()=>{try{await switchProject(next);}finally{$("projects").value=project;}});};
 $("create").onclick=()=>run(async()=>{if(!await dialog("projectDialog"))return;const name=$("projectName").value.trim();if(!name)return;await save();await api("/api/create",{project:name,template:$("template").value});await projects(name);});
@@ -68,7 +89,7 @@ function read64(f){if(f.size>21_000_000)throw Error("File exceeds 21 MB upload l
 function dialog(id){const d=$(id);return new Promise(resolve=>{d.returnValue="cancel";d.addEventListener("close",()=>resolve(d.returnValue==="ok"),{once:true});d.showModal();});}
 function escapeTex(v){return v.replace(/[\\{}%&#_$~^]/g,c=>({"\\":"\\textbackslash{}","~":"\\textasciitilde{}","^":"\\textasciicircum{}"}[c]||"\\"+c));}
 async function upload(f){
- if(!project||!file)throw Error("Open a project and text file first");
+ if(!project||!file||!/\.tex$/i.test(file))throw Error("Open a project and TeX file first");
  const extension=f.name.match(/\.(png|jpe?g|pdf)$/i);
  if(!extension)throw Error("Use PNG, JPEG or PDF");
  if(!await dialog("figureDialog"))return;
@@ -92,31 +113,92 @@ async function upload(f){
  }
  await list();status("Figure imported and saved");
 }
+function assetPaths(list){return list.filter(n=>/\.(png|jpe?g|pdf)$/i.test(n)&&n.split("/").every(part=>/^[A-Za-z0-9_][A-Za-z0-9_. -]*$/.test(part)));}
+$("assets").onclick=()=>run(async()=>{
+ if(!file||!/\.tex$/i.test(file))throw Error("Open a TeX file to insert an existing figure");
+ await save();await list();
+ const assets=assetPaths(names);
+ if(!assets.length)throw Error("No figures in this project yet. Import one first.");
+ $("assetSelect").replaceChildren(...assets.map(n=>new Option(n,n)));
+ if(!await dialog("assetDialog"))return;
+ const selected=$("assetSelect").value;
+ if(!assets.includes(selected))throw Error("Select a project figure");
+ if(!await dialog("figureDialog"))return;
+ insert("\n\\begin{figure}["+ $("placement").value+"]\n  \\centering\n  \\includegraphics[width="+Number($("width").value)/100+"\\linewidth]{"+selected+"}\n  \\caption{"+escapeTex($("caption").value)+"}\n\\end{figure}\n");
+ status("Existing figure inserted; add a unique label if needed");
+});
+editor.addEventListener("paste",e=>{
+ if(busy||!file||!/\.tex$/i.test(file))return;
+ const image=[...(e.clipboardData?.files||[])].find(f=>/^image\/(png|jpeg)$/.test(f.type)&&/\.(png|jpe?g)$/i.test(f.name));
+ if(image){e.preventDefault();run(()=>upload(image));}
+});
 $("filter").oninput=renderFiles;
 $("import").onclick=()=>$("zip").click();
 $("zip").onchange=e=>{const f=e.target.files[0];e.target.value="";if(f)run(async()=>{const name=prompt("New project name",f.name.replace(/\.zip$/i,"").replace(/[^a-zA-Z0-9_. -]/g,"_"));if(!name)return;if(!confirm("Only import and compile projects you trust. Continue?"))return;await save();const result=await api("/api/import",{project:name,data:await read64(f)});await projects(name);status("Project imported");if(result.skipped.length)$("log").textContent="Skipped unsupported files:\n"+result.skipped.join("\n");});};
 $("theme").onclick=()=>{document.body.classList.toggle("light");localStorage.setItem("latexuno-theme",document.body.classList.contains("light")?"light":"dark");};
 if(localStorage.getItem("latexuno-theme")==="light")document.body.classList.add("light");
-$("tableBuilder").onclick=()=>run(async()=>{if(!file)return;if(!await dialog("tableDialog"))return;const rows=$("tableData").value.trim().split(/\r?\n/).map(r=>r.split("\t"));if(!rows[0][0]||rows.some(r=>r.length!==rows[0].length))throw Error("Enter a rectangular tab-separated table");insert("\\begin{tabular}{"+"l".repeat(rows[0].length)+"}\n"+rows.map(r=>r.map(escapeTex).join(" & ")+" \\\\").join("\n")+"\n\\end{tabular}\n");});
+function tableMarkup(text,alignment,header){
+ const rows=text.replace(/\r\n/g,"\n").replace(/\n$/,"").split("\n").map(row=>row.split("\t"));
+ if(!rows[0].some(cell=>cell.trim())||rows.length>100||rows[0].length>20||rows.some(row=>row.length!==rows[0].length))throw Error("Enter a rectangular table of up to 100 rows and 20 columns");
+ if(!["l","c","r"].includes(alignment))throw Error("Choose table alignment");
+ return "\\begin{tabular}{"+alignment.repeat(rows[0].length)+"}\n"+rows.map((row,i)=>row.map(escapeTex).join(" & ")+" \\\\"+(header&&i===0?"\n\\hline":"")).join("\n")+"\n\\end{tabular}\n";
+}
+$("tableBuilder").onclick=()=>run(async()=>{
+ if(!file||!/\.tex$/i.test(file))throw Error("Open a TeX file to build a table");
+ if(!await dialog("tableDialog"))return;
+ insert(tableMarkup($("tableData").value,$("tableAlign").value,$("tableHeader").checked));
+});
+const extraSnippets={
+ itemize:"\\begin{itemize}\n  \\item First item\n\\end{itemize}\n",
+ enumerate:"\\begin{enumerate}\n  \\item First item\n\\end{enumerate}\n",
+ inlineMath:"$x$", reference:"\\ref{label}", citation:"\\cite{key}",
+ label:"\\label{label}", emphasis:"\\emph{Text}", input:"\\input{sections/file}"
+};
+$("commands").onclick=()=>run(async()=>{if(!file||!/\.tex$/i.test(file))throw Error("Open a TeX file first");if(await dialog("commandDialog")){const snippet=extraSnippets[$("commandSelect").value];if(typeof snippet==="string")insert(snippet);}});
+editor.addEventListener("keydown",e=>{if((e.ctrlKey||e.metaKey)&&e.code==="Space"&&!busy){e.preventDefault();$("commands").onclick();}});
+
 $("image").onchange=e=>{const f=e.target.files[0];if(f)run(()=>upload(f));e.target.value="";};
 $("drop").ondragover=e=>e.preventDefault();$("drop").ondrop=e=>{e.preventDefault();const f=e.dataTransfer.files[0];if(f)run(()=>upload(f));};
 let citations=[];
 function showCitations(){const list=$("citationList");list.replaceChildren();const query=$("citationSearch").value;const matches=citations.filter(c=>c.key.toLowerCase().includes(query.toLowerCase()));$("citationEmpty").textContent=matches.length?"":citations.length?`No citation keys match "${query}".`:"No references yet. Add a BibTeX entry or import a .bib file.";for(const c of matches){const b=document.createElement("button");b.textContent=c.key+" · "+c.file;b.onclick=()=>{if(!file?.endsWith(".tex")){$("refsStatus").textContent="Open a TeX file before inserting citations";return;}$("refsDialog").close();insert("\\cite{"+c.key+"}");};list.append(b);}}
 async function loadCitations(){citations=await api("/api/citations");showCitations();}
-$("references").onclick=()=>run(async()=>{if(!project)throw Error("Choose a project");await save();await loadCitations();$("refsDialog").showModal();});
+$("references").onclick=()=>run(async()=>{if(!project)throw Error("Choose a project");await save();await loadCitations();$("citationReport").replaceChildren();$("refsStatus").textContent="";$("refsDialog").showModal();});
 $("citationSearch").oninput=showCitations;
 $("importBib").onclick=()=>$("bibFile").click();
 $("bibFile").onchange=e=>{const f=e.target.files[0];e.target.value="";if(f)run(async()=>{try{if(f.size>5_000_000)throw Error("BibTeX file exceeds 5 MB");await save();await api("/api/bib-import",{name:f.name,text:await f.text()});await list();await loadCitations();$("refsStatus").textContent="Imported "+f.name+"; include it with a bibliography command.";}catch(e){$("refsStatus").textContent=e.message;}});};
 $("closeRefs").onclick=()=>$("refsDialog").close();
 $("lookup").onclick=()=>run(async()=>{if(!confirm("Send this DOI to Crossref? No document text is sent."))return;$("refsStatus").textContent="Looking up DOI…";try{const d=await api("/api/doi",{doi:$("doi").value});$("bib").value=d.bib;$("refsStatus").textContent="Review metadata before adding.";}catch(e){$("refsStatus").textContent=e.message;}});
 $("addRef").onclick=()=>run(async()=>{try{await save();const d=await api("/api/reference",{bib:$("bib").value});if(file==="references.bib")await open(file);await list();await loadCitations();$("refsStatus").textContent="Added "+d.key;}catch(e){$("refsStatus").textContent=e.message;}});
-async function loadHistory(){const items=await api("/api/history");$("historyList").replaceChildren();for(const h of items){const p=document.createElement("p");p.textContent=h.id+" · "+h.date+" · "+h.message;$("historyList").append(p);}}
+async function jumpTo(name,line){
+ await open(name);
+ const rows=editor.value.split("\n"), index=Math.max(0,Math.min(rows.length-1,line-1));
+ const start=rows.slice(0,index).join("\n").length+(index?1:0);
+ editor.focus();editor.setSelectionRange(start,start+rows[index].length);
+}
+$("projectSearch").onclick=()=>run(async()=>{if(!project)throw Error("Choose a project");$("searchResults").replaceChildren();$("searchStatus").textContent="";$("searchDialog").showModal();});
+$("searchClose").onclick=()=>$("searchDialog").close();
+$("searchRun").onclick=()=>run(async()=>{
+ const box=$("searchResults");box.replaceChildren();$("searchStatus").textContent="Searching…";
+ try{await save();const d=await api("/api/search",{query:$("searchQuery").value});
+ for(const item of d.results){const b=document.createElement("button");b.textContent=item.file+":"+item.line+" — "+item.excerpt;b.onclick=()=>run(async()=>{$("searchDialog").close();await jumpTo(item.file,item.line);});box.append(b);}
+ $("searchStatus").textContent=d.results.length+" matching lines."+(d.truncated?" Result limit reached.":"")+(d.omitted?" "+d.omitted+" files skipped (scan limits or unreadable).":"");
+ }catch(e){$("searchStatus").textContent=e.message;}
+});
+$("searchQuery").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();$("searchRun").onclick();}});
+$("checkCitations").onclick=()=>run(async()=>{
+ const box=$("citationReport");box.replaceChildren();
+ try{await save();const d=await api("/api/citation-check");
+ $("refsStatus").textContent=d.keys+" known bibliography keys; "+d.findings.length+" advisory findings."+(d.omitted?" "+d.omitted+" files skipped.":"")+(d.truncated?" Results capped.":"")+" Dynamic commands and external libraries are not checked.";
+ for(const item of d.findings){const b=document.createElement("button");b.textContent=(item.kind==="duplicate"?"Duplicate key: ":"Missing key: ")+item.key+" — "+item.file+(item.line?":"+item.line:"")+(item.other?" (also "+item.other+")":"");b.onclick=()=>run(async()=>{$("refsDialog").close();await jumpTo(item.file,item.line||1);});box.append(b);}
+ }catch(e){$("refsStatus").textContent=e.message;}
+});
+async function loadHistory(){const items=await api("/api/history");$("historyList").replaceChildren();for(const h of items){const p=document.createElement("p");p.textContent=h.id+" · "+h.date+" · "+h.message;const b=document.createElement("button");b.textContent="Restore as new project";b.onclick=()=>run(async()=>{const name=prompt("New project name",project+"-restored");if(!name)return;if(!confirm("Restore this snapshot into a new project? Your current project will not be changed."))return;await save();await api("/api/restore-snapshot",{snapshot:h.id,name});$("historyDialog").close();await projects(name);status("Snapshot restored into new project");});p.append(b);$("historyList").append(p);}}
 $("history").onclick=()=>run(async()=>{if(!project)throw Error("Choose a project");await save();await loadHistory();$("historyDialog").showModal();});
 $("snapshot").onclick=()=>run(async()=>{try{await save();const d=await api("/api/snapshot",{message:$("snapshotMessage").value});await loadHistory();$("historyStatus").textContent=d.changed?"Snapshot created":"No changes since last snapshot";}catch(e){$("historyStatus").textContent=e.message;}});
 $("closeHistory").onclick=()=>$("historyDialog").close();
 $("cancelBuild").onclick=async()=>{try{const d=await api("/api/cancel",{});status(d.ok?"Cancelling…":"No active build");}catch(e){status(e.message);}};
 function showDiagnostics(items){const box=$("diagnostics");box.replaceChildren();for(const item of items){const b=document.createElement("button");b.textContent=item.file+":"+item.line+" — "+item.message;b.onclick=()=>run(async()=>{await open(item.file);const lines=editor.value.split("\n");const start=lines.slice(0,item.line-1).join("\n").length+(item.line>1?1:0);editor.focus();editor.setSelectionRange(start,start+(lines[item.line-1]||"").length);});box.append(b);}}
-function refreshCompilers(d){const select=$("compiler"),previous=select.value;for(const o of select.options){o.disabled=!d.engines[o.value];o.textContent=o.value+(o.disabled?" (not installed)":"");}const first=[...select.options].find(o=>!o.disabled);if(d.engines[previous])select.value=previous;else if(first)select.value=first.value;if(!d.latexmk||!first)status("Install latexmk and a TeX engine");}
+function refreshCompilers(d){const select=$("compiler"),previous=select.value;for(const o of select.options){o.disabled=!d.engines[o.value];o.textContent=o.value+(o.disabled?" (not installed)":"");}const first=[...select.options].find(o=>!o.disabled);defaultCompiler=first?.value||"pdflatex";if(rootInfo.compiler&&[...select.options].some(o=>o.value===rootInfo.compiler))select.value=rootInfo.compiler;else if(d.engines[previous])select.value=previous;else if(first)select.value=first.value;if(!d.latexmk||!first)status("Install latexmk and a TeX engine");}
 async function checkDoctor(){
  const report=$("doctorReport");
  report.textContent="Checking TeX…";
@@ -142,7 +224,9 @@ $("testPdf").onclick=()=>run(async()=>{
 });
 $("doctor").onclick=()=>run(async()=>{$("doctorDialog").showModal();await checkDoctor();});
 $("doctorRetry").onclick=()=>{clearGlyphProbe();if(busy){pendingDoctorRetry=true;status("Retrying checks after the current one finishes…");return;}run(checkDoctor);};
-$("compiler").onchange=()=>clearGlyphProbe();
+$("compiler").onchange=()=>{clearGlyphProbe();if(project&&!busy)run(rememberBuild);};
+$("entry").onchange=()=>{rootInfo.missing=false;rootMessage();if(project&&!busy)run(rememberBuild);};
+$("rememberBuild").onclick=()=>run(rememberBuild);
 $("glyphFont").oninput=()=>clearGlyphProbe();
 let lastGlyphProbe=null, pendingDoctorRetry=false;
 const probeGuard=ProbeGuard.createProbeGuard();
@@ -169,7 +253,7 @@ $("doctorCopy").onclick=async()=>{
  try{await navigator.clipboard.writeText(parts.filter(Boolean).join("\n\n"));status("Diagnostic report copied");}
  catch(e){status("Select and copy the report manually");}
 };
-async function init(){await projects();refreshCompilers(await api("/api/compilers"));}
+async function init(){refreshCompilers(await api("/api/compilers"));await projects();}
 const handle=$("resize"), layout=document.querySelector("main");
 function resize(p){const n=Math.max(25,Math.min(75,p));layout.style.setProperty("--editor-fraction",n+"%");layout.style.setProperty("--editor-track",n+"fr");layout.style.setProperty("--preview-track",(100-n)+"fr");}
 handle.onpointerdown=e=>{handle.setPointerCapture(e.pointerId);};
