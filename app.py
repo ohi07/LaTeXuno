@@ -447,7 +447,7 @@ class Handler(BaseHTTPRequestHandler):
                 if self.path == "/api/ris-import":
                     name = b["name"]
                     f = safe(p,name)
-                    if f.parent != p.resolve() or f.suffix.lower() != ".bib" or f.exists() or f.is_symlink():
+                    if "/" in name or f.parent.resolve() != p.resolve() or f.suffix.lower() != ".bib" or f.exists() or f.is_symlink():
                         raise ValueError("Choose a new .bib filename")
                     sources, omitted = workspace_tools.bounded_text(p, files(p), safe, {".bib"})
                     if omitted:
