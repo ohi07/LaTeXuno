@@ -174,7 +174,7 @@ def build_hints(log):
         hints.append("TeX format missing. Run Check TeX setup and repair your TeX distribution.")
     missing = list(dict.fromkeys(re.findall(r"File [`'\"]?([A-Za-z0-9_.-]+\.(?:sty|cls))[`'\"]? not found", log, re.I)))[:5]
     if missing:
-        hints.append("Missing LaTeX files: " + ", ".join(missing) + ". Search for the exact filename in your TeX distribution's package manager (TeX Live/MacTeX or MiKTeX), or check the project's supplied class files. Package names may differ from filenames.")
+        hints.append("A LaTeX package or class is missing. Missing files: " + ", ".join(missing) + ". Search for the exact filename in your TeX distribution's package manager (TeX Live/MacTeX or MiKTeX), or check the project's supplied class files. Package names may differ from filenames.")
     elif re.search(r"File .*?\.(?:sty|cls).*? not found", log, re.I):
         hints.append("A LaTeX package or class is missing. Install it using your TeX distribution, or check local files.")
     if re.search(r"fontspec.*(?:XeTeX|LuaTeX)|requires either XeTeX or LuaTeX", log, re.I):
