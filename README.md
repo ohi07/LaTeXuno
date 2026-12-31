@@ -2,7 +2,7 @@
 
 Write LaTeX, manage BibTeX references and compile a PDF on your own computer.
 
-An independent, open-source, local-first LaTeX workspace. Early development prototype (v0.5.1-alpha).
+An independent, open-source, local-first LaTeX workspace. Early development prototype (v0.5.1-alpha baseline; v0.6–v0.8 features in development on main).
 
 [Contribute](CONTRIBUTING.md) · [Give feedback](https://github.com/ohi07/LaTeXuno/issues/new?template=feedback.md) · [Open tasks](https://github.com/ohi07/LaTeXuno/issues?q=is%3Aissue+is%3Aopen+label%3A%22help+wanted%22) · [Roadmap](#roadmap) · [Join the discussion](https://github.com/ohi07/LaTeXuno/discussions/20)
 
@@ -34,8 +34,8 @@ LaTeXuno is built for students, researchers and anyone who wants a convenient, f
 
 | Area | Where help is needed |
 | --- | --- |
-| First PR / frontend | [#2 Accessible dialog labels](https://github.com/ohi07/LaTeXuno/issues/2) |
-| Python / JavaScript | [#5 Remember the project root](https://github.com/ohi07/LaTeXuno/issues/5) |
+| First PR / frontend | Keyboard and screen-reader verification of the updated dialog labels ([#2](https://github.com/ohi07/LaTeXuno/issues/2)) |
+| Python / JavaScript | Review root persistence ([#5](https://github.com/ohi07/LaTeXuno/issues/5)); help with advanced completion and SyncTeX |
 | TeX and multilingual QA | [#8 Bangla, Arabic and Devanagari rendering](https://github.com/ohi07/LaTeXuno/issues/8), [#19 Portable package and desktop testing](https://github.com/ohi07/LaTeXuno/issues/19), [#22 Citation browser QA](https://github.com/ohi07/LaTeXuno/issues/22) |
 | Reviews | [#9 Troubleshooting PR](https://github.com/ohi07/LaTeXuno/pull/9) addresses assigned issue [#6](https://github.com/ohi07/LaTeXuno/issues/6). Other [open PRs](https://github.com/ohi07/LaTeXuno/pulls) also welcome constructive review. |
 
@@ -50,16 +50,20 @@ Comment on an open issue with your proposed approach before starting, and check 
 - Before building, LaTeXuno saves edits, validates the selected TeX entrypoint and checks PDF destination writability. Temporary and standard Downloads locations get advisory guidance; a failed build leaves the last successful preview intact. The local preview is stored as `.preview.pdf` in the project; use Open PDF to save a copy.
 - Compile the selected entrypoint locally using latexmk and an installed pdfLaTeX, XeLaTeX or LuaLaTeX engine, inspect build logs and preview the real PDF.
 - Import and export source project ZIP archives (21 MB compressed upload limit; 100 MB expanded limit).
-- Select a TeX compilation entrypoint.
+- Select and remember a TeX compilation entrypoint and engine per project with **Remember build**. Literal documentclass candidates and existing magic-comment roots are advisory; ambiguous or missing roots require an explicit choice. Settings are local, not included in exported source ZIPs. Thanks to @ShashankS1011 for this suggestion ([#5](https://github.com/ohi07/LaTeXuno/issues/5)).
 - Autosave after a short pause, syntax coloring, outline, file search, line/column indicator, dark/light themes.
-- Configure figure caption, width and placement; paste spreadsheet cells into a visual table builder.
+- Configure figure caption, width and placement; **Existing figures** reuses a project asset without copying it. Paste PNG/JPEG clipboard files into a TeX editor (when the browser provides a named image file) or drag and drop. Reused figures do not automatically get a label.
+- Build tables from pasted spreadsheet cells with alignment and optional header rules; use **Commands** (Ctrl/Cmd+Space) for lists, labels, references and other common snippets. This is a curated command picker, not semantic autocomplete.
 
 ## Research workflow (v0.3)
 
 - Choose a research article, report, thesis or lecture notes starter when creating a project.
 - Open References to search citation keys, insert citations, paste a BibTeX entry or import a .bib file exported from Zotero or another reference manager. Empty-library and no-match messages are implemented ([#21](https://github.com/ohi07/LaTeXuno/pull/21)); real-browser QA remains open ([#22](https://github.com/ohi07/LaTeXuno/issues/22)). Templates include references.bib; for other files add the corresponding bibliography command.
 - Optional DOI lookup sends only the entered DOI to Crossref after confirmation. Metadata should be reviewed before adding. Offline editing remains available.
-- Create named local Git snapshots from History (requires Git). Snapshots are stored in .latexuno-history inside the project; no remote push, automatic restore or history export is provided.
+- Create named local Git snapshots from History (requires Git). Snapshots are stored in .latexuno-history inside the project; no remote push is provided. **Restore as new project** copies a recent snapshot into an unused project name after confirmation, leaving the original project untouched (21 MB compressed/100 MB expanded limits). In-place restore and full history export are not provided.
+
+- **Search project** finds matching lines in local text files, case-insensitively, and lets you jump to the source. **Check citation keys** identifies duplicate keys and common literal citations whose key is absent from scanned project BibTeX files. Both are advisory, local-only and bounded (1 MB/file, 20 MB and 2,000 files; up to 200 results). Skipped files and capped results are reported; macro-generated citations, external libraries, and active bibliography selection are not resolved.
+- Reference search and snapshot messages have persistent input labels; real-browser and assistive-technology checks remain open.
 
 ## Portable packages
 The Desktop packages workflow builds Windows x64, macOS ARM64 and Linux x64 browser-mode executables. Download artifacts from a successful Actions run and follow packaging/README.md. No standalone Python installation is required for the portable version; a TeX distribution remains necessary. Native webview packaging is available separately from source and not yet verified.
@@ -102,24 +106,32 @@ python -m unittest discover -s tests -v
 
 ## Roadmap
 
-Last reviewed: 31 December 2026. These are proposed release milestones, not fixed dates or promises. Features land when tests and review support them. The priority is a dependable local editor before adding hosted services.
+Last reviewed: 1 January 2027. These are proposed release milestones, not fixed dates or promises. Features land when tests and review support them. The priority is a dependable local editor before adding hosted services.
 
 | Milestone | Planned scope | Exit criteria |
 | --- | --- | --- |
 | v0.5.1-alpha (current) | Local projects, figures, references, PDF builds, ZIP import/export, Git snapshots, experimental desktop packaging, optional Doctor & multilingual sample probes. | Existing alpha; real TeX/platform validation still needed. |
-| v0.6 — Reliable first build | Remember confirmed root/engine, first-build save and PDF guidance implemented ([#17](https://github.com/ohi07/LaTeXuno/issues/17)); actionable Doctor messages merged ([#16](https://github.com/ohi07/LaTeXuno/pull/16)), platform troubleshooting, multilingual rendering and accessibility checks ([#5](https://github.com/ohi07/LaTeXuno/issues/5), [#6](https://github.com/ohi07/LaTeXuno/issues/6), [#8](https://github.com/ohi07/LaTeXuno/issues/8), [#17](https://github.com/ohi07/LaTeXuno/issues/17)). | Reproducible success and failure/recovery cases; real engine tests on supported platforms; review open PRs. |
-| v0.7 — Writing and asset workflow | Safe figure collision handling merged ([#23](https://github.com/ohi07/LaTeXuno/pull/23)); next: reusable asset picker, paste/drag/drop improvements, visual table editing, snippets and LaTeX-aware completion, keyboard navigation and editor/preview polish. | No silent overwrite or data loss; correct project-relative references; accessible keyboard and regression checks. |
-| v0.8 — Research productivity | Citation empty states merged ([#21](https://github.com/ohi07/LaTeXuno/pull/21)); browser QA ([#22](https://github.com/ohi07/LaTeXuno/issues/22)), accessible dialog labels ([#2](https://github.com/ohi07/LaTeXuno/issues/2)), citation validation, optional Zotero import/sync, SyncTeX source/PDF navigation, project search and history restore with confirmation. | Offline core remains functional; original sources preserved; reproducible bibliography and SyncTeX checks. |
+| v0.6 — Reliable first build | Root/engine persistence implemented ([#5](https://github.com/ohi07/LaTeXuno/issues/5)); first-build save and PDF guidance implemented ([#17](https://github.com/ohi07/LaTeXuno/issues/17)); actionable Doctor messages merged ([#16](https://github.com/ohi07/LaTeXuno/pull/16)), platform troubleshooting, multilingual rendering and accessibility checks ([#5](https://github.com/ohi07/LaTeXuno/issues/5), [#6](https://github.com/ohi07/LaTeXuno/issues/6), [#8](https://github.com/ohi07/LaTeXuno/issues/8), [#17](https://github.com/ohi07/LaTeXuno/issues/17)). | Reproducible success and failure/recovery cases; real engine tests on supported platforms; review open PRs. |
+| v0.7 — Writing and asset workflow | Safe figure collision handling merged ([#23](https://github.com/ohi07/LaTeXuno/pull/23)); reusable asset picker, clipboard import, aligned tables and command picker implemented; next: semantic completion, deeper visual editing, keyboard navigation and editor/preview polish. | No silent overwrite or data loss; correct project-relative references; accessible keyboard and regression checks. |
+| v0.8 — Research productivity | Citation empty states merged ([#21](https://github.com/ohi07/LaTeXuno/pull/21)); browser QA ([#22](https://github.com/ohi07/LaTeXuno/issues/22)), persistent dialog labels, literal citation checks, project text search and non-destructive snapshot restore implemented; next: verify keyboard/browser behavior ([#2](https://github.com/ohi07/LaTeXuno/issues/2)), optional Zotero integration and SyncTeX source/PDF navigation. | Offline core remains functional; original sources preserved; reproducible bibliography and SyncTeX checks. |
 | v0.9 — Desktop beta | Support matrix, real package and native webview QA ([#19](https://github.com/ohi07/LaTeXuno/issues/19)), installers, release automation, backup/recovery and performance measurements on larger projects. | Verify Windows/macOS/Linux workflows and document platform limitations; signed distribution or explicit unsigned status. |
 | v1.0 — Stable local editor | Consolidate core writing, image/reference workflow, build diagnostics, accessibility, reliability, recovery, and documentation. | No known release-blocking data-loss or security bugs; reproducible tests, support documentation and upgrade guidance. |
 
 ### Next release gates (v0.6)
 
-- Root/engine persistence and safe recovery when the chosen entrypoint disappears ([#5](https://github.com/ohi07/LaTeXuno/issues/5)).
+- Manual validation of implemented root/engine persistence and safe recovery when the chosen entrypoint disappears ([#5](https://github.com/ohi07/LaTeXuno/issues/5)).
 - First-build recovery and output-location checks on Windows, macOS and Linux ([#17](https://github.com/ohi07/LaTeXuno/issues/17)).
 - Troubleshooting review ([#6](https://github.com/ohi07/LaTeXuno/issues/6)) and real TeX tests including Bangla conjuncts, vowel signs, numerals and justified line breaks, Arabic shaping and Devanagari ([#8](https://github.com/ohi07/LaTeXuno/issues/8)). Thanks to @easycvbd for proposing the Bangla sample; contributions are welcome.
 - Browser keyboard and screen-reader checks, especially citation empty states ([#22](https://github.com/ohi07/LaTeXuno/issues/22)) and dialog labels ([#2](https://github.com/ohi07/LaTeXuno/issues/2)).
 - Verify portable packages ([#19](https://github.com/ohi07/LaTeXuno/issues/19)) with documented reproducible results before promoting a release.
+
+### New Year development update (v0.6–v0.8)
+
+- v0.6: local root/engine preferences, explicit missing/ambiguous-root handling, root directives and persistent input labels.
+- v0.7: reuse images, paste clipboard image files, table alignment/header options and a keyboard-accessible command picker.
+- v0.8: bounded source search with jump-to-line, advisory citation-key diagnostics and snapshot recovery into a separate project.
+
+Release-ready status is deliberately separate from implementation. Real engine, browser, assistive-technology and platform QA must still be performed. SyncTeX, semantic completion and direct Zotero synchronization are not shipped.
 
 ### Recent progress on main
 
@@ -131,7 +143,7 @@ Last reviewed: 31 December 2026. These are proposed release milestones, not fixe
 - Citation empty states: [#21](https://github.com/ohi07/LaTeXuno/pull/21), thanks to @jay23606. Manual browser QA remains open.
 - Safe figure filename collisions: [#23](https://github.com/ohi07/LaTeXuno/pull/23), thanks to @buchardexme-spec. All three CI platform jobs passed; native webview and large-project performance validation remain open.
 
-These changes are on main, not a new tagged release. The next release remains focused on first-build reliability and real-platform validation.
+These changes are on main, not a new tagged release. The next release remains focused on first-build reliability and real-platform validation, while the v0.7/v0.8 development features receive focused QA.
 
 ### Beyond the local editor
 
