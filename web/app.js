@@ -98,6 +98,15 @@ $("underline").onclick=()=>wrapSelection("underline");
 function read64(f){if(f.size>21_000_000)throw Error("File exceeds 21 MB upload limit");return new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result.split(",")[1]);r.onerror=()=>reject(r.error||Error("Could not read file"));r.readAsDataURL(f);});}
 function dialog(id){const d=$(id);return new Promise(resolve=>{d.returnValue="cancel";d.addEventListener("close",()=>resolve(d.returnValue==="ok"),{once:true});d.showModal();});}
 function escapeTex(v){return v.replace(/[\\{}%&#_$~^]/g,c=>({"\\":"\\textbackslash{}","~":"\\textasciitilde{}","^":"\\textasciicircum{}"}[c]||"\\"+c));}
+function figureMarkup(path,label=""){
+ const image="  \\includegraphics[width="+Number($("width").value)/100+"\\linewidth]{"+path+"}\n";
+ const caption=escapeTex($("caption").value), tag=label?"  \\label{"+label+"}\n":"";
+ // Standard floats are not supported inside the poster's multicols layout.
+ if(editor.value.includes("% Original LaTeXuno research poster starter.")){
+  return "\n\\begin{center}\n"+image+"  \\captionof{figure}{"+caption+"}\n"+tag+"\\end{center}\n";
+ }
+ return "\n\\begin{figure}["+$("placement").value+"]\n  \\centering\n"+image+"  \\caption{"+caption+"}\n"+tag+"\\end{figure}\n";
+}
 async function upload(f){
  if(!project||!file||!/\.tex$/i.test(file))throw Error("Open a project and TeX file first");
  const extension=f.name.match(/\.(png|jpe?g|pdf)$/i);
@@ -115,7 +124,7 @@ async function upload(f){
   result=await api("/api/image",{name,data});
  }
  const previous=editor.value,start=editor.selectionStart,end=editor.selectionEnd;
- insert("\n\\begin{figure}["+$("placement").value+"]\n  \\centering\n  \\includegraphics[width="+Number($("width").value)/100+"\\linewidth]{"+result.file+"}\n  \\caption{"+escapeTex($("caption").value)+"}\n  \\label{"+result.label+"}\n\\end{figure}\n");
+ insert(figureMarkup(result.file,result.label));
  try{await save();}
  catch(e){
   editor.value=previous;editor.setSelectionRange(start,end);changed(false);
@@ -134,7 +143,7 @@ $("assets").onclick=()=>run(async()=>{
  const selected=$("assetSelect").value;
  if(!assets.includes(selected))throw Error("Select a project figure");
  if(!await dialog("figureDialog"))return;
- insert("\n\\begin{figure}["+ $("placement").value+"]\n  \\centering\n  \\includegraphics[width="+Number($("width").value)/100+"\\linewidth]{"+selected+"}\n  \\caption{"+escapeTex($("caption").value)+"}\n\\end{figure}\n");
+ insert(figureMarkup(selected));
  status("Existing figure inserted; add a unique label if needed");
 });
 editor.addEventListener("paste",e=>{
