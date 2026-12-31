@@ -165,12 +165,14 @@ def build_location(p):
     return ""
 
 def validate_entrypoint(p, entry):
-    source = safe(p, entry)
-    if source.suffix.lower() != ".tex":
-        raise ValueError("Select an existing TeX entrypoint")
+    if not entry:
+        raise ValueError("Choose or create a TeX entrypoint before building.")
     try:
-        if not stat.S_ISREG(source.stat().st_mode):
+        source = safe(p, entry)
+        if source.suffix.lower() != ".tex" or not stat.S_ISREG(source.stat().st_mode):
             raise ValueError("Select an existing TeX entrypoint")
+        with source.open("rb"):
+            pass
     except FileNotFoundError:
         raise ValueError("The selected TeX file is missing. Select an existing entrypoint.") from None
     except OSError:
@@ -197,11 +199,16 @@ def compile_project(p, entry="main.tex", compiler="pdflatex", cancel_event=None)
     # Build in a temporary copy; this is NOT a security sandbox.
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp)
-        with LOCK:
-            for name in files(p):
-                dst = safe(work, name)
-                dst.parent.mkdir(parents=True, exist_ok=True)
-                shutil.copyfile(safe(p, name), dst)
+        try:
+            with LOCK:
+                for name in files(p):
+                    dst = safe(work, name)
+                    dst.parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copyfile(safe(p, name), dst)
+        except FileNotFoundError:
+            raise ValueError("A project file disappeared before building. Refresh the project and retry.") from None
+        except OSError:
+            raise ValueError("Cannot prepare project files for building. Check file permissions or free space and retry.") from None
         env = dict(os.environ, openin_any="p", openout_any="p")
         code, output, reason = builds.execute([engine, "-norc", mode, option+"="+compiler+" -no-shell-escape %O %S", "-interaction=nonstopmode", "-halt-on-error", "-file-line-error", "-jobname=latexuno-output", "./"+entry], work, env, cancel_event)
         full_log = output.decode(errors="replace")
