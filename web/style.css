@@ -8,3 +8,7 @@ main{--editor-fraction:50%;grid-template-columns:220px minmax(0,1fr) 6px minmax(
 #glyphProbeResult{margin:10px 0}#glyphProbeResult .doctor-warning{border-left:4px solid #e9be7b;padding:8px 10px;background:#2a2418;border-radius:6px}#glyphProbeResult .doctor-warning.pass{border-left-color:var(--accent);background:#182a24}#glyphProbeResult .doctor-warning.error{border-left-color:#e58d81;background:#2a1c1c}#glyphProbeResult .doctor-warning p{margin:0 0 6px}#glyphProbeResult details{margin-top:6px}#glyphProbeResult summary{cursor:pointer;color:var(--accent)}body.light #glyphProbeResult .doctor-warning{background:#fff7e6}body.light #glyphProbeResult .doctor-warning.pass{background:#eef8f4}body.light #glyphProbeResult .doctor-warning.error{background:#fff1f0}
 
 .preview-note{margin:0;padding:8px 14px;border-bottom:1px solid var(--line);font-size:12px;overflow-wrap:anywhere;color:var(--text)}.preview-note:empty{display:none}
+
+#searchResults,#citationReport{max-height:35vh;overflow:auto;margin:8px 0}#searchResults button,#citationReport button{display:block;width:100%;text-align:left;overflow-wrap:anywhere;margin:4px 0}#assetSelect{max-width:100%;width:100%}.panelhead{flex-wrap:wrap}dialog{max-height:90vh;overflow:auto}button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+.inline-check{display:flex;align-items:center;gap:8px}.inline-check input{width:auto}dialog label.inline-check{display:flex}
