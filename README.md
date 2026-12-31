@@ -2,7 +2,7 @@
 
 Write LaTeX, manage BibTeX references and compile a PDF on your own computer.
 
-An independent, open-source, local-first LaTeX workspace. Early development prototype (v0.5.1-alpha baseline; v0.6–v0.8 features in development on main).
+An independent, open-source, local-first LaTeX workspace. Early development prototype (v0.5.1-alpha baseline; v0.6–v0.8 and academic workflow features in development on main).
 
 [Contribute](CONTRIBUTING.md) · [Give feedback](https://github.com/ohi07/LaTeXuno/issues/new?template=feedback.md) · [Open tasks](https://github.com/ohi07/LaTeXuno/issues?q=is%3Aissue+is%3Aopen+label%3A%22help+wanted%22) · [Roadmap](#roadmap) · [Join the discussion](https://github.com/ohi07/LaTeXuno/discussions/20)
 
@@ -104,6 +104,14 @@ This is a trusted-local-project prototype, not a production server. Do not expos
 python -m unittest discover -s tests -v
 ```
 
+## Academic writing and review
+
+- Create original IEEEtran, ACM (non-ACM draft), Springer LNCS and Elsevier class-based paper starters, a generic dissertation, academic poster or Beamer presentation from **New project**. Publisher starters are not official submission templates; install the corresponding class and follow the venue's current formatting rules. Bibliography commands in new paper/dissertation starters are commented until citations are added.
+- Posters support A0–A3, 36 × 48 and 24 × 36 inches, 16:9 and 4:3, portrait/landscape, and custom width/height from 20 to 150 cm. Dimensions are fixed in the TeX source; inspect the final PDF and confirm event requirements before printing. Slides support 16:9 and 4:3. The starters contain placeholders, not fabricated research.
+- Open **Comments & changes** on a source file. Leave a named line comment, resolve/reopen it, or jump to its anchor. Changed anchors are flagged rather than silently relocated. Start tracking to compare the saved file with a baseline; accept the entire current revision, stop tracking, or recover the baseline as a new file beside the original. This is local-only review, not shared accounts or per-change accept/reject. Review metadata is stored separately in the project and is not included in ZIP export or Git snapshots; back it up separately if needed.
+- Import a BibTeX or RIS export from Zotero/Mendeley using References. RIS converts common bibliographic fields locally into a new .bib file with collision-safe keys. Review converted records and cite the new bibliography manually; this is not live synchronization. Existing files are not overwritten.
+- Ctrl/Cmd+Space opens the existing command picker with a matching typed command preselected when available. Bold, italic and underline wrap selected source text. Missing package/class errors identify filenames and give package-manager guidance. Additional common TeX support-file extensions are accepted by ZIP import/export, but full Overleaf project compatibility is not yet verified.
+
 ## Roadmap
 
 Last reviewed: 1 January 2027. These are proposed release milestones, not fixed dates or promises. Features land when tests and review support them. The priority is a dependable local editor before adding hosted services.
@@ -116,6 +124,21 @@ Last reviewed: 1 January 2027. These are proposed release milestones, not fixed 
 | v0.8 — Research productivity | Citation empty states merged ([#21](https://github.com/ohi07/LaTeXuno/pull/21)); browser QA ([#22](https://github.com/ohi07/LaTeXuno/issues/22)), persistent dialog labels, literal citation checks, project text search and non-destructive snapshot restore implemented; next: verify keyboard/browser behavior ([#2](https://github.com/ohi07/LaTeXuno/issues/2)), optional Zotero integration and SyncTeX source/PDF navigation. | Offline core remains functional; original sources preserved; reproducible bibliography and SyncTeX checks. |
 | v0.9 — Desktop beta | Support matrix, real package and native webview QA ([#19](https://github.com/ohi07/LaTeXuno/issues/19)), installers, release automation, backup/recovery and performance measurements on larger projects. | Verify Windows/macOS/Linux workflows and document platform limitations; signed distribution or explicit unsigned status. |
 | v1.0 — Stable local editor | Consolidate core writing, image/reference workflow, build diagnostics, accessibility, reliability, recovery, and documentation. | No known release-blocking data-loss or security bugs; reproducible tests, support documentation and upgrade guidance. |
+
+### Ten-workstream development plan
+
+| Workstream | Implementation and remaining work |
+| --- | --- |
+| 1. ZIP compatibility | Expanded supported TeX support files; test real exported, nested and multi-root projects. Preserve archive safety rules. |
+| 2. Completion and errors | Prefix-assisted command picker and named missing-file hints; semantic completion and source-linked diagnostics remain. |
+| 3. SyncTeX | Implement build-specific source/PDF navigation, test stale builds and multi-file mappings. |
+| 4. Academic templates | Original publisher-class, dissertation, poster and slide starters implemented; compile each with real TeX and verify venue/print dimensions. |
+| 5. Packages | Doctor and specific missing class/package filename guidance; optional package-availability checks and distribution-specific documentation next. |
+| 6. Visual editing | Basic selected-text formatting implemented; structured rich-text/source round-trip remains. |
+| 7. References | BibTeX and local RIS import; direct Zotero/Mendeley synchronization remains optional future work. |
+| 8. Review and collaboration | Local line comments and whole-file revision tracking implemented; per-hunk review, durable anchors, portable review metadata and multi-user collaboration remain. |
+| 9. Self-hosting | Design isolated compilation, authenticated project access, quotas and secure storage before any internet-facing deployment. Current server is trusted-local only. |
+| 10. Desktop installers | Continue platform/release validation in #19, real-TeX CI in #26 and workflow QA in #27. |
 
 ### Next release gates (v0.6)
 
@@ -133,7 +156,7 @@ Last reviewed: 1 January 2027. These are proposed release milestones, not fixed 
 
 See [PR #25](https://github.com/ohi07/LaTeXuno/pull/25) for changes and cross-platform CI. Help with [real-TeX CI #26](https://github.com/ohi07/LaTeXuno/issues/26) and [new workflow browser QA #27](https://github.com/ohi07/LaTeXuno/issues/27), or join the [public GitHub Actions discussion #216986](https://github.com/orgs/community/discussions/216986).
 
-Release-ready status is deliberately separate from implementation. Real engine, browser, assistive-technology and platform QA must still be performed. SyncTeX, semantic completion and direct Zotero synchronization are not shipped.
+Release-ready status is deliberately separate from implementation. Real engine, browser, assistive-technology and platform QA must still be performed. SyncTeX, semantic completion, direct Zotero synchronization, real-time collaboration and hosted compilation are not shipped. Academic starters and review require real-engine/browser QA before a release.
 
 ### Recent progress on main
 
