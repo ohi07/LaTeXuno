@@ -35,7 +35,7 @@ LaTeXuno is built for students, researchers and anyone who wants a convenient, f
 | Area | Where help is needed |
 | --- | --- |
 | First PR / frontend | [#2 Accessible dialog labels](https://github.com/ohi07/LaTeXuno/issues/2) |
-| Python / JavaScript | [#5 Remember the project root](https://github.com/ohi07/LaTeXuno/issues/5), [#17 First-build preflight](https://github.com/ohi07/LaTeXuno/issues/17) |
+| Python / JavaScript | [#5 Remember the project root](https://github.com/ohi07/LaTeXuno/issues/5) |
 | TeX and multilingual QA | [#8 Bangla, Arabic and Devanagari rendering](https://github.com/ohi07/LaTeXuno/issues/8), [#19 Portable package and desktop testing](https://github.com/ohi07/LaTeXuno/issues/19), [#22 Citation browser QA](https://github.com/ohi07/LaTeXuno/issues/22) |
 | Reviews | [#9 Troubleshooting PR](https://github.com/ohi07/LaTeXuno/pull/9) addresses assigned issue [#6](https://github.com/ohi07/LaTeXuno/issues/6). Other [open PRs](https://github.com/ohi07/LaTeXuno/pulls) also welcome constructive review. |
 
@@ -47,6 +47,7 @@ Comment on an open issue with your proposed approach before starting, and check 
 - Edit TeX and bibliography files, save with Ctrl/Cmd+S.
 - Drag/drop PNG, JPEG and PDF figures; generate figure markup at the cursor. Filename collisions offer a new name or cancellation without overwriting the original ([#23](https://github.com/ohi07/LaTeXuno/pull/23)).
 - Insert section, bold, equation and table snippets.
+- Before building, LaTeXuno saves edits, validates the selected TeX entrypoint and checks PDF destination writability. Temporary and standard Downloads locations get advisory guidance; a failed build leaves the last successful preview intact. The local preview is stored as `.preview.pdf` in the project; use Open PDF to save a copy.
 - Compile the selected entrypoint locally using latexmk and an installed pdfLaTeX, XeLaTeX or LuaLaTeX engine, inspect build logs and preview the real PDF.
 - Import and export source project ZIP archives (21 MB compressed upload limit; 100 MB expanded limit).
 - Select a TeX compilation entrypoint.
@@ -101,18 +102,28 @@ python -m unittest discover -s tests -v
 
 ## Roadmap
 
-Last reviewed: 30 December 2026. These are proposed release milestones, not fixed dates or promises. Features land when tests and review support them. The priority is a dependable local editor before adding hosted services.
+Last reviewed: 31 December 2026. These are proposed release milestones, not fixed dates or promises. Features land when tests and review support them. The priority is a dependable local editor before adding hosted services.
 
 | Milestone | Planned scope | Exit criteria |
 | --- | --- | --- |
 | v0.5.1-alpha (current) | Local projects, figures, references, PDF builds, ZIP import/export, Git snapshots, experimental desktop packaging, optional Doctor & multilingual sample probes. | Existing alpha; real TeX/platform validation still needed. |
-| v0.6 — Reliable first build | Remember confirmed root/engine, first-build save and PDF guidance, actionable Doctor messages merged ([#16](https://github.com/ohi07/LaTeXuno/pull/16)), platform troubleshooting, multilingual rendering and accessibility checks ([#5](https://github.com/ohi07/LaTeXuno/issues/5), [#6](https://github.com/ohi07/LaTeXuno/issues/6), [#8](https://github.com/ohi07/LaTeXuno/issues/8), [#17](https://github.com/ohi07/LaTeXuno/issues/17)). | Reproducible success and failure/recovery cases; real engine tests on supported platforms; review open PRs. |
+| v0.6 — Reliable first build | Remember confirmed root/engine, first-build save and PDF guidance implemented ([#17](https://github.com/ohi07/LaTeXuno/issues/17)); actionable Doctor messages merged ([#16](https://github.com/ohi07/LaTeXuno/pull/16)), platform troubleshooting, multilingual rendering and accessibility checks ([#5](https://github.com/ohi07/LaTeXuno/issues/5), [#6](https://github.com/ohi07/LaTeXuno/issues/6), [#8](https://github.com/ohi07/LaTeXuno/issues/8), [#17](https://github.com/ohi07/LaTeXuno/issues/17)). | Reproducible success and failure/recovery cases; real engine tests on supported platforms; review open PRs. |
 | v0.7 — Writing and asset workflow | Safe figure collision handling merged ([#23](https://github.com/ohi07/LaTeXuno/pull/23)); next: reusable asset picker, paste/drag/drop improvements, visual table editing, snippets and LaTeX-aware completion, keyboard navigation and editor/preview polish. | No silent overwrite or data loss; correct project-relative references; accessible keyboard and regression checks. |
 | v0.8 — Research productivity | Citation empty states merged ([#21](https://github.com/ohi07/LaTeXuno/pull/21)); browser QA ([#22](https://github.com/ohi07/LaTeXuno/issues/22)), accessible dialog labels ([#2](https://github.com/ohi07/LaTeXuno/issues/2)), citation validation, optional Zotero import/sync, SyncTeX source/PDF navigation, project search and history restore with confirmation. | Offline core remains functional; original sources preserved; reproducible bibliography and SyncTeX checks. |
 | v0.9 — Desktop beta | Support matrix, real package and native webview QA ([#19](https://github.com/ohi07/LaTeXuno/issues/19)), installers, release automation, backup/recovery and performance measurements on larger projects. | Verify Windows/macOS/Linux workflows and document platform limitations; signed distribution or explicit unsigned status. |
 | v1.0 — Stable local editor | Consolidate core writing, image/reference workflow, build diagnostics, accessibility, reliability, recovery, and documentation. | No known release-blocking data-loss or security bugs; reproducible tests, support documentation and upgrade guidance. |
 
+### Next release gates (v0.6)
+
+- Root/engine persistence and safe recovery when the chosen entrypoint disappears ([#5](https://github.com/ohi07/LaTeXuno/issues/5)).
+- First-build recovery and output-location checks on Windows, macOS and Linux ([#17](https://github.com/ohi07/LaTeXuno/issues/17)).
+- Troubleshooting review ([#6](https://github.com/ohi07/LaTeXuno/issues/6)) and real TeX tests including Bangla conjuncts, vowel signs, numerals and justified line breaks, Arabic shaping and Devanagari ([#8](https://github.com/ohi07/LaTeXuno/issues/8)). Thanks to @easycvbd for proposing the Bangla sample; contributions are welcome.
+- Browser keyboard and screen-reader checks, especially citation empty states ([#22](https://github.com/ohi07/LaTeXuno/issues/22)) and dialog labels ([#2](https://github.com/ohi07/LaTeXuno/issues/2)).
+- Verify portable packages ([#19](https://github.com/ohi07/LaTeXuno/issues/19)) with documented reproducible results before promoting a release.
+
 ### Recent progress on main
+
+- First-build preflight and output guidance ([#17](https://github.com/ohi07/LaTeXuno/issues/17)), inspired by Daniel Collins ([@uaecheckbalance](https://github.com/uaecheckbalance)) in the community discussion. Real-platform manual validation remains welcome.
 
 - Actionable multilingual Doctor guidance: [#16](https://github.com/ohi07/LaTeXuno/pull/16), thanks to [@Anshieee](https://github.com/Anshieee) and [@easycvbd](https://github.com/easycvbd) for the student-centered feedback. Includes bounded build-snapshot diagnostics, stale-response protection, accessible expandable details and actionable warnings. Windows, macOS and Ubuntu CI passed (53 tests collected per platform; 4 skipped). Real TeX rendering, shaping and browser keyboard QA remain open.
 
