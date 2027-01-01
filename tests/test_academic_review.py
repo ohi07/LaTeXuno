@@ -1,6 +1,7 @@
 # Copyright 2027 Abdur Rahman Ohi
 # SPDX-License-Identifier: Apache-2.0
 import json
+import shutil
 import tempfile
 import threading
 import unittest
@@ -17,7 +18,7 @@ import review
 
 class AcademicTests(unittest.TestCase):
     def test_starters(self):
-        for name, cls in {"ieee":"IEEEtran", "acm":"acmart", "springer":"llncs", "elsevier":"elsarticle", "dissertation":"report", "poster":"article", "slides":"beamer"}.items():
+        for name, cls in {"course":"article", "ieee":"IEEEtran", "acm":"acmart", "springer":"llncs", "elsevier":"elsarticle", "dissertation":"report", "poster":"article", "slides":"beamer"}.items():
             with self.subTest(name=name):
                 tex=research.template(name)
                 self.assertIn("{"+cls+"}",tex)
@@ -30,6 +31,22 @@ class AcademicTests(unittest.TestCase):
         for kwargs in ({"width":"NaN","height":80},{"width":151,"height":80},{"width":"80cm","height":80}):
             with self.assertRaises(ValueError):academic.poster_dimensions("custom",**kwargs)
         with self.assertRaises(ValueError):academic.poster_dimensions("invalid")
+    def test_course_starter(self):
+        tex=research.template("course")
+        for heading in ("Objective","Method","Results","Discussion","Conclusion"):
+            self.assertIn(r"\section{"+heading+"}",tex)
+        self.assertIn("Student Name",tex)
+        self.assertNotIn(r"\includegraphics",tex)
+        self.assertFalse(any(line.startswith(r"\bibliography{") for line in tex.splitlines()))
+    @unittest.skipUnless(shutil.which("latexmk") and shutil.which("pdflatex"), "TeX not installed")
+    def test_course_starter_real_pdf(self):
+        with tempfile.TemporaryDirectory() as d:
+            p=Path(d)
+            (p/"main.tex").write_text(research.template("course"),encoding="utf-8")
+            (p/"references.bib").write_text("% Add references here\n",encoding="utf-8")
+            result=app.compile_project(p)
+            self.assertTrue(result["ok"],result["log"])
+            self.assertTrue((p/".preview.pdf").read_bytes().startswith(b"%PDF"))
     def test_missing_package_hint(self):
         self.assertIn("foo.sty",doctor.build_hints("! LaTeX Error: File `foo.sty' not found.")[0])
     def test_ris_import(self):

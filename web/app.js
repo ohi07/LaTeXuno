@@ -61,10 +61,13 @@ function templateOptions(){
  const choice=$("template").value, custom=$("posterSize").value==="custom";
  $("posterOptions").hidden=choice!=="poster";$("slideOptions").hidden=choice!=="slides";
  $("posterCustom").hidden=!custom;$("posterOrientation").hidden=custom;
- $("templateHint").textContent=({ieee:"Requires IEEEtran. Original draft starter; verify conference rules.",acm:"Requires acmart. Original non-ACM draft; use official instructions for submission.",springer:"Requires llncs. Verify the venue's current instructions.",elsevier:"Requires elsarticle. Verify journal requirements.",dissertation:"Generic dissertation structure; check university formatting.",poster:"Physical dimensions are set in the source. Confirm the event's required size.",slides:"Requires Beamer."})[choice]||"";
+ $("templateHint").textContent=({course:"A basic article with a sample table and no required external figures or citations.",ieee:"Requires IEEEtran. Original draft starter; verify conference rules.",acm:"Requires acmart. Original non-ACM draft; use official instructions for submission.",springer:"Requires llncs. Verify the venue's current instructions.",elsevier:"Requires elsarticle. Verify journal requirements.",dissertation:"Generic dissertation structure; check university formatting.",poster:"Physical dimensions are set in the source. Confirm the event's required size.",slides:"Requires Beamer."})[choice]||"";
 }
 $("template").onchange=$("posterSize").onchange=templateOptions;
 $("create").onclick=()=>run(async()=>{templateOptions();if(!await dialog("projectDialog"))return;const name=$("projectName").value.trim();if(!name)return;await save();await api("/api/create",{project:name,template:$("template").value,poster_size:$("posterSize").value,orientation:$("orientation").value,width:$("posterWidth").value,height:$("posterHeight").value,aspect:$("slideAspect").value});await projects(name);});
+$("gettingStarted").onclick=()=>{if(!busy)$("gettingStartedDialog").showModal();};
+$("startDoctor").onclick=()=>{$("gettingStartedDialog").close();$("doctor").onclick();};
+$("startProject").onclick=()=>{$("gettingStartedDialog").close();if(!busy){$("template").value="course";$("create").onclick();}};
 $("newfile").onclick=()=>run(async()=>{if(!project)throw Error("Create a project first");const name=prompt("File path, e.g. sections/method.tex");if(!name)return;await save();if((await api("/api/files")).includes(name))throw Error("File already exists");await api("/api/save",{file:name,text:""});await open(name);});
 editor.oninput=()=>changed(true);
 window.addEventListener("beforeunload",e=>{if(dirty){e.preventDefault();e.returnValue="";}});

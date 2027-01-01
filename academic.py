@@ -8,7 +8,7 @@ POSTER_SIZES = {
     "a3": ("29.7", "42"), "36x48": ("91.44", "121.92"),
     "24x36": ("60.96", "91.44"), "16:9": ("50.625", "90"), "4:3": ("60", "80"),
 }
-TEMPLATES = ("ieee", "acm", "springer", "elsevier", "dissertation", "poster", "slides")
+TEMPLATES = ("course", "ieee", "acm", "springer", "elsevier", "dissertation", "poster", "slides")
 
 def dimension(value):
     try:
@@ -72,6 +72,44 @@ Add references and acknowledgments.
 """
 
 def template(name, size="a0", orientation="landscape", width=None, height=None, aspect="16:9"):
+    if name == "course":
+        return r"""% LaTeXuno course assignment / lab report starter.
+% Replace every placeholder and follow your course instructions.
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{graphicx,amsmath}
+\title{Assignment or Lab Report Title}
+\author{Student Name \\ Course Code}
+\date{\today}
+\begin{document}
+\maketitle
+\section{Objective}
+State the assignment goal or research question.
+\section{Method}
+Explain your approach and cite sources when applicable.
+\section{Results}
+Present your own observations and results.
+\begin{table}[htbp]
+\centering
+\begin{tabular}{ll}
+\hline
+Metric & Result \\
+\hline
+Your metric & Your result \\
+\hline
+\end{tabular}
+\caption{Replace this example with your actual results.}
+\end{table}
+% Use the figure importer to add an image here.
+\section{Discussion}
+Interpret the results and describe limitations.
+\section{Conclusion}
+Summarize what you learned.
+% After adding real references and citations, uncomment:
+% \bibliographystyle{plain}
+% \bibliography{references}
+\end{document}
+"""
     if name == "poster":
         return poster(size, orientation, width, height)
     if name == "slides":
