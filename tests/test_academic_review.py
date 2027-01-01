@@ -1,6 +1,7 @@
 # Copyright 2027 Abdur Rahman Ohi
 # SPDX-License-Identifier: Apache-2.0
 import json
+import os
 import shutil
 import tempfile
 import threading
@@ -38,7 +39,7 @@ class AcademicTests(unittest.TestCase):
         self.assertIn("Student Name",tex)
         self.assertNotIn(r"\includegraphics",tex)
         self.assertFalse(any(line.startswith(r"\bibliography{") for line in tex.splitlines()))
-    @unittest.skipUnless(shutil.which("latexmk") and shutil.which("pdflatex"), "TeX not installed")
+    @unittest.skipUnless(not os.environ.get("LATEXUNO_FAST_TESTS") and shutil.which("latexmk") and shutil.which("pdflatex"), "TeX not installed")
     def test_course_starter_real_pdf(self):
         with tempfile.TemporaryDirectory() as d:
             p=Path(d)
@@ -47,6 +48,14 @@ class AcademicTests(unittest.TestCase):
             result=app.compile_project(p)
             self.assertTrue(result["ok"],result["log"])
             self.assertTrue((p/".preview.pdf").read_bytes().startswith(b"%PDF"))
+    def test_unfilled_research_starters_do_not_require_bibliography(self):
+        for name in ("article", "report", "thesis", "notes", "course", "ieee", "acm", "springer", "elsevier", "dissertation"):
+            with self.subTest(name=name):
+                tex=research.template(name)
+                self.assertFalse(any(line.startswith((r"\bibliography{", r"\bibliographystyle{")) for line in tex.splitlines()))
+        self.assertIn(r"\begin{abstract}", research.template("article"))
+        self.assertIn("Student ID", research.template("course"))
+
     def test_missing_package_hint(self):
         self.assertIn("foo.sty",doctor.build_hints("! LaTeX Error: File `foo.sty' not found.")[0])
     def test_ris_import(self):
