@@ -122,3 +122,55 @@ class BuildUITests(unittest.TestCase):
         self.assertEqual(data["recovered"]["calls"], ["/api/compile"])
         self.assertIn("/api/pdf?", data["recovered"]["preview"])
         self.assertEqual(data["recovered"]["note"], "")
+
+    def test_editor_avoids_rebuilding_unchanged_source(self):
+        script = NODE_SCRIPT.split("const result = {};")[0] + r"""
+(async()=>{
+ await new Promise(setImmediate);
+ document.createTextNode = s=>({textContent:s});
+ run("editor.value='\\\\section{First}\\nTwo words';editor.selectionStart=0;refreshEditor();");
+ const first=els.highlight.children, outline=els.outline.children;
+ run("editor.selectionStart=3;refreshEditor();position();");
+ const cached=first===els.highlight.children && outline===els.outline.children;
+ const position=els.position.textContent;
+ run("editor.value='\\\\section{Second}\\nMore test words';refreshEditor();");
+ process.stdout.write(JSON.stringify({cached,position,updated:els.highlight.children!==first,outline:els.outline.children[0].textContent,words:els.position.textContent}));
+})().catch(e=>{console.error(e);process.exitCode=1;});
+"""
+        proc = subprocess.run(["node", "-e", script, "--", str(ROOT / "web" / "app.js")], capture_output=True, text=True, timeout=30)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        data = json.loads(proc.stdout)
+        self.assertTrue(data["cached"])
+        self.assertIn("Col 4", data["position"])
+        self.assertIn("3 words", data["position"])
+        self.assertTrue(data["updated"])
+        self.assertEqual(data["outline"], "Second")
+        self.assertIn("4 words", data["words"])
+
+    def test_large_document_plain_mode_and_pane_navigation(self):
+        script = NODE_SCRIPT.split("const result = {};")[0] + r"""
+(async()=>{
+ await new Promise(setImmediate);
+ document.createTextNode = s=>({textContent:s});
+ run("editor.value=('\\\\section{Heading}\\n').repeat(5000);editor.selectionStart=editor.value.length;refreshEditor();");
+ const large={plain:run("plainSource"),highlight:els.highlight.children.length,outline:els.outline.children.length,position:els.position.textContent};
+ run("selectPane('files');");
+ const files=els.workspaceLayout.dataset.pane;
+ run("selectPane('pdf');");
+ const pdf=els.workspaceLayout.dataset.pane;
+ run("editor.value='short';editor.selectionStart=5;refreshEditor();");
+ const small={plain:run("plainSource"),highlight:els.highlight.children.length,position:els.position.textContent};
+ process.stdout.write(JSON.stringify({large,small,files,pdf}));
+})().catch(e=>{console.error(e);process.exitCode=1;});
+"""
+        proc = subprocess.run(["node", "-e", script, "--", str(ROOT / "web" / "app.js")], capture_output=True, text=True, timeout=30)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        data = json.loads(proc.stdout)
+        self.assertTrue(data["large"]["plain"])
+        self.assertEqual(data["large"]["highlight"], 0)
+        self.assertEqual(data["large"]["outline"], 201)
+        self.assertIn("Ln 5001, Col 1", data["large"]["position"])
+        self.assertFalse(data["small"]["plain"])
+        self.assertGreater(data["small"]["highlight"], 0)
+        self.assertEqual(data["files"], "files")
+        self.assertEqual(data["pdf"], "pdf")

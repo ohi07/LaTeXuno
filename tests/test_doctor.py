@@ -26,6 +26,14 @@ class DoctorTests(unittest.TestCase):
             self.assertEqual(results[1]["status"], "error")
             self.assertEqual(results[-1]["status"], "warning")
 
+    def test_format_lookup_uses_engine_and_program_name(self):
+        for engine, binary in (("pdflatex", "pdftex"), ("xelatex", "xetex"), ("lualatex", "luahbtex")):
+            with self.subTest(engine=engine), patch("doctor.shutil.which", return_value="/fake/tool"), patch(
+                    "doctor.probe", return_value=(True, "found")) as probe:
+                doctor.environment(engine)
+                self.assertIn(["-progname="+engine, "-engine="+binary, engine+".fmt"],
+                              [call.args[1] for call in probe.call_args_list])
+    
     def test_project_references(self):
         sources = {"main.tex": r"\documentclass{article}\usepackage{fontspec}\input{section}\includegraphics{figures/ok}\bibliography{refs}",
                    "section.tex": r"\includegraphics{figures/missing}"}
@@ -102,7 +110,7 @@ class TestPdfTests(unittest.TestCase):
                     self.assertEqual(result["status"], "error")
                     self.assertIn(message, result["detail"])
 
-    @unittest.skipUnless(shutil.which("pdflatex"), "pdflatex unavailable")
+    @unittest.skipUnless(not os.environ.get("LATEXUNO_FAST_TESTS") and shutil.which("pdflatex"), "pdflatex unavailable")
     def test_real_pdf_recovers_when_path_is_restored(self):
         def check(expected):
             result = doctor.smoke_build("pdflatex")

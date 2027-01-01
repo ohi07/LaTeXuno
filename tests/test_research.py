@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 import tempfile
 import unittest
+import os
 import shutil
 from pathlib import Path
 import research
@@ -32,14 +33,15 @@ class ResearchTests(unittest.TestCase):
             self.assertEqual([h["message"] for h in research.history(p)],["second","first"])
             self.assertEqual((p/"main.tex").read_text(),"second")
 
-    @unittest.skipUnless(shutil.which("latexmk") and shutil.which("pdflatex"),"TeX unavailable")
+    @unittest.skipUnless(not os.environ.get("LATEXUNO_FAST_TESTS") and shutil.which("latexmk") and shutil.which("pdflatex"),"TeX unavailable")
     def test_template(self):
         with tempfile.TemporaryDirectory() as t:
             p=Path(t)
-            (p/"main.tex").write_text(research.template("article").replace(r"\section{Introduction}",r"\section{Introduction}"+"\n"+r"See \cite{key}."))
+            (p/"main.tex").write_text(research.template("article").replace(r"\section{Introduction}",r"\section{Introduction}"+"\n"+r"See \cite{key}.").replace(r"% \bibliography",r"\bibliography"))
             (p/"references.bib").write_text("@article{key, title={Example}, author={Smith, A}, journal={Journal}, year={2025}}")
             result=app.compile_project(p)
             self.assertTrue(result["ok"],result["log"])
+            self.assertNotIn("undefined citations",result["log"].lower())
 
 if __name__=="__main__":
     unittest.main()

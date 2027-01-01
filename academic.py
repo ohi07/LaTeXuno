@@ -77,14 +77,15 @@ def template(name, size="a0", orientation="landscape", width=None, height=None, 
 % Replace every placeholder and follow your course instructions.
 \documentclass[11pt,a4paper]{article}
 \usepackage[margin=1in]{geometry}
-\usepackage{graphicx,amsmath}
+\usepackage{graphicx,amsmath,booktabs}
 \title{Assignment or Lab Report Title}
-\author{Student Name \\ Course Code}
+\author{Student Name \\ Student ID \\ Course Code and Course Title \\ Department / University}
 \date{\today}
 \begin{document}
 \maketitle
 \section{Objective}
 State the assignment goal or research question.
+% Add the instructor, section, and submission date if required by your course.
 \section{Method}
 Explain your approach and cite sources when applicable.
 \section{Results}
@@ -190,5 +191,11 @@ Thank contributors and supporters.
         start = front+"\n\\begin{document}\n"+abstract+"\n\\maketitle\n"
     else:
         start = front+"\n\\begin{document}\n\\maketitle\n"+abstract+"\n"
-    sections = "\n".join("\\section{"+s+"}\n" for s in ("Introduction","Related Work","Methodology","Results","Discussion","Conclusion"))
+    sections = "\n".join("\\section{"+heading+"}\n% "+prompt+"\n" for heading,prompt in (
+        ("Introduction","Describe the problem, research question, and contribution."),
+        ("Related Work","Compare relevant cited research; avoid unsupported novelty claims."),
+        ("Methodology","Describe data, experimental setup, and reproducibility details."),
+        ("Results","Report measured outcomes with units and appropriate figures or tables."),
+        ("Discussion","Discuss limitations, uncertainty, and implications."),
+        ("Conclusion","Summarize findings and next steps.")))
     return starter+cls+"\n\\usepackage{graphicx,amsmath}\n"+start+sections+"\n% Uncomment after adding citations and references.\n% \\bibliographystyle{"+bib+"}\n% \\bibliography{references}\n\\end{document}\n"
