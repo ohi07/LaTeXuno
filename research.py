@@ -28,10 +28,11 @@ def template(name, **options):
     cls, title, sections = TEMPLATES[name]
     heading = "chapter" if cls == "report" else "section"
     return ("\\documentclass{"+cls+"}\n\\usepackage{graphicx,amsmath,booktabs}\n"
-            "\\title{"+title+"}\n\\author{}\n\\begin{document}\n\\maketitle\n"+
+            "\\title{"+title+"}\n\\author{Author Name}\n\\begin{document}\n\\maketitle\n"+
+            ("\\begin{abstract}\nSummarize the research question, method, and main findings.\n\\end{abstract}\n" if name == "article" else "")+
             ("\\tableofcontents\n" if cls == "report" else "")+
             "".join("\\"+heading+"{"+s+"}\n\n" for s in sections)+
-            "\\bibliographystyle{plain}\n\\bibliography{references}\n\\end{document}\n")
+            "% Uncomment after adding real references and citations.\n% \\bibliographystyle{plain}\n% \\bibliography{references}\n\\end{document}\n")
 
 def entries(text):
     return [{"type":m[1].lower(),"key":m[2]} for m in ENTRY.finditer(text)
