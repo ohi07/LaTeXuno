@@ -8,6 +8,10 @@ An independent, open-source, local-first LaTeX workspace. Early development prot
 
 ![LaTeXuno research paper editor with a section outline and successful build log](docs/workspace.png)
 
+## Try LaTeXuno as a student
+
+Start with the [student pilot guide](docs/student-pilot.md) for Windows, macOS and Linux. Create a **Course assignment / lab report** using the **Getting started** button, run an optional TeX check, compile and verify the PDF, and export your work. This is a voluntary early pilot, not a stable release or a replacement for a course-mandated workflow.
+
 ## Quick start
 
 1. Install Python 3.10+ and a LaTeX distribution with `latexmk`, Perl and `pdflatex` (TeX Live, MacTeX or MiKTeX).
@@ -24,7 +28,7 @@ No pip dependencies, account, cloud service or API key needed. Projects are save
 
 ## Try it and give feedback
 
-Create a **New project** using **Research paper**, open `main.tex` and select **Compile PDF**. What was the first step that felt unclear? Use a sample project when reporting problems.
+Create a **New project** using **Course assignment / lab report**, open `main.tex` and select **Compile PDF**. What was the first step that felt unclear? Use a sample project when reporting problems.
 
 [Share your experience](https://github.com/ohi07/LaTeXuno/issues/new?template=feedback.md) or [report a bug](https://github.com/ohi07/LaTeXuno/issues/new?template=bug.md).
 
@@ -108,7 +112,7 @@ python -m unittest discover -s tests -v
 
 ## Academic writing and review
 
-- Create original IEEEtran, ACM (non-ACM draft), Springer LNCS and Elsevier class-based paper starters, a generic dissertation, academic poster or Beamer presentation from **New project**. Publisher starters are not official submission templates; install the corresponding class and follow the venue's current formatting rules. Bibliography commands in new paper/dissertation starters are commented until citations are added.
+- Create a course assignment / lab report starter with a sample table and no mandatory figures or citations, or original IEEEtran, ACM (non-ACM draft), Springer LNCS and Elsevier class-based paper starters, a generic dissertation, academic poster or Beamer presentation from **New project**. Publisher starters are not official submission templates; install the corresponding class and follow the venue's current formatting rules. Bibliography commands in new paper/dissertation starters are commented until citations are added.
 - Posters support A0–A3, 36 × 48 and 24 × 36 inches, 16:9 and 4:3, portrait/landscape, and custom width/height from 20 to 150 cm. Dimensions are fixed in the TeX source; inspect the final PDF and confirm event requirements before printing. Slides support 16:9 and 4:3. The starters contain placeholders, not fabricated research.
 - Open **Comments & changes** on a source file. Leave a named line comment, resolve/reopen it, or jump to its anchor. Changed anchors are flagged rather than silently relocated. Start tracking to compare the saved file with a baseline; accept the entire current revision, stop tracking, or recover the baseline as a new file beside the original. This is local-only review, not shared accounts or per-change accept/reject. Review metadata is stored separately in the project and is not included in ZIP export or Git snapshots; back it up separately if needed.
 - Import a BibTeX or RIS export from Zotero/Mendeley using References. RIS converts common bibliographic fields locally into a new .bib file with collision-safe keys. Review converted records and cite the new bibliography manually; this is not live synchronization. Existing files are not overwritten.
@@ -121,6 +125,7 @@ Last reviewed: 1 January 2027. These are proposed release milestones, not fixed 
 | Milestone | Planned scope | Exit criteria |
 | --- | --- | --- |
 | v0.5.1-alpha (current) | Local projects, figures, references, PDF builds, ZIP import/export, Git snapshots, experimental desktop packaging, optional Doctor & multilingual sample probes. | Existing alpha; real TeX/platform validation still needed. |
+| Student pilot (main, pre-release) | Course-assignment starter, first-project guidance and voluntary feedback; validate academic templates ([#29](https://github.com/ohi07/LaTeXuno/issues/29)) and workflow QA ([#27](https://github.com/ohi07/LaTeXuno/issues/27)). | Successful real installs, first PDF, edit, figure, reference and ZIP/PDF exports across Windows, macOS and Linux; document failures and workarounds. |
 | v0.6 — Reliable first build | Root/engine persistence implemented ([#5](https://github.com/ohi07/LaTeXuno/issues/5)); first-build save and PDF guidance implemented ([#17](https://github.com/ohi07/LaTeXuno/issues/17)); actionable Doctor messages merged ([#16](https://github.com/ohi07/LaTeXuno/pull/16)), platform troubleshooting, multilingual rendering and accessibility checks ([#5](https://github.com/ohi07/LaTeXuno/issues/5), [#6](https://github.com/ohi07/LaTeXuno/issues/6), [#8](https://github.com/ohi07/LaTeXuno/issues/8), [#17](https://github.com/ohi07/LaTeXuno/issues/17)). | Reproducible success and failure/recovery cases; real engine tests on supported platforms; review open PRs. |
 | v0.7 — Writing and asset workflow | Safe figure collision handling merged ([#23](https://github.com/ohi07/LaTeXuno/pull/23)); reusable asset picker, clipboard import, aligned tables and command picker implemented; next: semantic completion, deeper visual editing, keyboard navigation and editor/preview polish. | No silent overwrite or data loss; correct project-relative references; accessible keyboard and regression checks. |
 | v0.8 — Research productivity | Citation empty states merged ([#21](https://github.com/ohi07/LaTeXuno/pull/21)); browser QA ([#22](https://github.com/ohi07/LaTeXuno/issues/22)), persistent dialog labels, literal citation checks, project text search and non-destructive snapshot restore implemented; next: verify keyboard/browser behavior ([#2](https://github.com/ohi07/LaTeXuno/issues/2)), optional Zotero integration and SyncTeX source/PDF navigation. | Offline core remains functional; original sources preserved; reproducible bibliography and SyncTeX checks. |
@@ -141,6 +146,13 @@ Last reviewed: 1 January 2027. These are proposed release milestones, not fixed 
 | 8. Review and collaboration | Local line comments and whole-file revision tracking implemented; per-hunk review, durable anchors, portable review metadata and multi-user collaboration remain. |
 | 9. Self-hosting | Design isolated compilation, authenticated project access, quotas and secure storage before any internet-facing deployment. Current server is trusted-local only. |
 | 10. Desktop installers | Continue platform/release validation in #19, real-TeX CI in #26 and workflow QA in #27. |
+
+### Student pilot priorities for contributors
+
+- Test setup and the course starter on each OS; report failures without sharing private coursework ([#27](https://github.com/ohi07/LaTeXuno/issues/27)).
+- Validate academic PDF starters, poster dimensions and class dependencies ([#29](https://github.com/ohi07/LaTeXuno/issues/29)).
+- Review collaboration/revision and academic workflows through the [open issues](https://github.com/ohi07/LaTeXuno/issues). Claim an unassigned task before starting and keep PRs focused.
+- Use the existing [real-TeX CI task #26](https://github.com/ohi07/LaTeXuno/issues/26) to turn reproducible build cases into automated checks.
 
 ### Next release gates (v0.6)
 
@@ -187,4 +199,3 @@ Founded and maintained by Abdur Rahman Ohi (GitHub: ohi07).
 ## License
 
 Apache-2.0. See NOTICE for attribution. Third-party tools retain their own licenses.
-
