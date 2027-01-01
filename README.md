@@ -26,6 +26,10 @@ On Windows, `py app.py` also works. On macOS/Linux, use `python3 app.py` if need
 
 No pip dependencies, account, cloud service or API key needed. Projects are saved under your home directory in `LaTeXuno/`. Use `--workspace PATH` to choose a different directory, or `--port 8766` if the default port is busy.
 
+## Optional cloud-backed source backups
+
+Use **Backup copy** to save a new source ZIP to an explicitly configured, existing folder, including a folder synced by Google Drive or OneDrive. LaTeXuno itself does not connect to either provider or require an account. Check upload status separately; this is one-way backup, not live collaboration. See [cloud backup setup and recovery](docs/cloud-backup.md).
+
 ## Try it and give feedback
 
 Create a **New project** using **Course assignment / lab report**, open `main.tex` and select **Compile PDF**. What was the first step that felt unclear? Use a sample project when reporting problems.
@@ -129,7 +133,7 @@ Last reviewed: 1 January 2027. These are proposed release milestones, not fixed 
 | v0.6 — Reliable first build | Root/engine persistence implemented ([#5](https://github.com/ohi07/LaTeXuno/issues/5)); first-build save and PDF guidance implemented ([#17](https://github.com/ohi07/LaTeXuno/issues/17)); actionable Doctor messages merged ([#16](https://github.com/ohi07/LaTeXuno/pull/16)), platform troubleshooting, multilingual rendering and accessibility checks ([#5](https://github.com/ohi07/LaTeXuno/issues/5), [#6](https://github.com/ohi07/LaTeXuno/issues/6), [#8](https://github.com/ohi07/LaTeXuno/issues/8), [#17](https://github.com/ohi07/LaTeXuno/issues/17)). | Reproducible success and failure/recovery cases; real engine tests on supported platforms; review open PRs. |
 | v0.7 — Writing and asset workflow | Safe figure collision handling merged ([#23](https://github.com/ohi07/LaTeXuno/pull/23)); reusable asset picker, clipboard import, aligned tables and command picker implemented; next: semantic completion, deeper visual editing, keyboard navigation and editor/preview polish. | No silent overwrite or data loss; correct project-relative references; accessible keyboard and regression checks. |
 | v0.8 — Research productivity | Citation empty states merged ([#21](https://github.com/ohi07/LaTeXuno/pull/21)); browser QA ([#22](https://github.com/ohi07/LaTeXuno/issues/22)), persistent dialog labels, literal citation checks, project text search and non-destructive snapshot restore implemented; next: verify keyboard/browser behavior ([#2](https://github.com/ohi07/LaTeXuno/issues/2)), optional Zotero integration and SyncTeX source/PDF navigation. | Offline core remains functional; original sources preserved; reproducible bibliography and SyncTeX checks. |
-| v0.9 — Desktop beta | Support matrix, real package and native webview QA ([#19](https://github.com/ohi07/LaTeXuno/issues/19)), installers, release automation, backup/recovery and performance measurements on larger projects. | Verify Windows/macOS/Linux workflows and document platform limitations; signed distribution or explicit unsigned status. |
+| v0.9 — Desktop beta | Support matrix, real package and native webview QA ([#19](https://github.com/ohi07/LaTeXuno/issues/19)), installers, release automation, versioned source backups to local/synced folders implemented; verify cloud client recovery and performance measurements on larger projects. | Verify Windows/macOS/Linux workflows and document platform limitations; signed distribution or explicit unsigned status. |
 | v1.0 — Stable local editor | Consolidate core writing, image/reference workflow, build diagnostics, accessibility, reliability, recovery, and documentation. | No known release-blocking data-loss or security bugs; reproducible tests, support documentation and upgrade guidance. |
 
 ### Ten-workstream development plan

@@ -37,6 +37,10 @@ Open http://127.0.0.1:8765 if your browser does not open. Keep the terminal runn
 
 Academic paper, dissertation, poster and slide starters are available but may need additional TeX packages and class files. Always follow your course, venue or institution's actual requirements. Portable binaries are experimental Actions artifacts, not a signed stable release.
 
+## Optional cloud backup
+
+If you use Google Drive or OneDrive, you can configure a separate synced folder and save a new source ZIP with **Backup copy**. See the [backup setup and recovery guide](cloud-backup.md). Verify the provider upload separately and keep your live project local.
+
 ## Report what worked (or did not)
 
 Use a fictional sample instead of sharing unpublished research, student IDs, real grades, credentials or private paths. Include:

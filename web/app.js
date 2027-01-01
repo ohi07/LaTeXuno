@@ -92,6 +92,16 @@ $("compile").onclick=()=>run(async()=>{
  finally{$("compile").disabled=false;$("cancelBuild").disabled=true;}
 });
 $("export").onclick=()=>run(async()=>{if(!project)throw Error("Select a project");await save();location.href=url("/api/export");});
+$("backup").onclick=()=>run(async()=>{
+ if(!project)throw Error("Select a project first.");
+ const info=await api("/api/backup-info");
+ if(!info.configured)throw Error("No backup folder configured. Restart LaTeXuno with --backup-dir PATH, or use Export ZIP.");
+ if(!confirm("Save a new source ZIP backup in:\n"+info.folder+"\n\nIf this folder is synced, its provider may upload your source and figures. Comments, history and generated preview are not included. Continue?"))return;
+ await save();
+ const result=await api("/api/backup",{});
+ status("Backup saved locally: "+result.file+" · Check your sync client for upload status.");
+});
+
 function insert(t){if(!file)return;editor.setRangeText(t,editor.selectionStart,editor.selectionEnd,"end");changed(true);editor.focus();}
 const snippets={section:"\\section{New section}\n",bold:"\\textbf{Text}",math:"\\begin{equation}\n E = mc^2\n\\end{equation}\n",table:"\\begin{tabular}{lc}\nMethod & Score \\\\\nBaseline & 0.85 \\\\\n\\end{tabular}\n"};
 function wrapSelection(command){if(busy||!file||!/\.tex$/i.test(file))return;const selected=editor.value.slice(editor.selectionStart,editor.selectionEnd);insert("\\"+command+"{"+(selected||"Text")+"}");}
