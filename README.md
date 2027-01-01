@@ -149,6 +149,8 @@ Last reviewed: 1 January 2027. These are proposed release milestones, not fixed 
 
 ### Optional Android and cloud roadmap (proposed)
 
+[Public GitHub Community technical discussion and contributor feedback](https://github.com/orgs/community/discussions/217055).
+
 | Phase | Scope | Community task |
 | --- | --- | --- |
 | Responsiveness first | Measure large-project typing, outline refresh, scrolling and PDF preview; keep offline autosave and recovery reliable. | [#40](https://github.com/ohi07/LaTeXuno/issues/40) |
