@@ -4,6 +4,7 @@
 const $=s=>document.getElementById(s), token=document.querySelector('meta[name=token]').content;
 let project="", file="", dirty=false, busy=false, timer, names=[], rootInfo={}, defaultCompiler="pdflatex";
 const editor=$("editor");
+let renderedSource=null, countedSource=null, sourceWords=0;
 function url(path,extra={}){return path+"?"+new URLSearchParams({token,project,...extra});}
 async function api(path,body,extra={}){
  const res=await fetch(body?path:url(path,extra),body?{method:"POST",headers:{"Content-Type":"application/json","X-LaTeXuno-Token":token},body:JSON.stringify({project,...body})}:{});
@@ -16,15 +17,18 @@ function status(s){$("status").textContent=s;}
 function changed(v){dirty=v;$("dirty").textContent=v?"Unsaved":"Saved";refreshEditor();clearTimeout(timer);if(v)timer=setTimeout(autoSave,900);}
 function autoSave(){if(!dirty)return;if(busy){timer=setTimeout(autoSave,500);return;}run(save);}
 function refreshEditor(){
+ const source=editor.value;
+ if(renderedSource===source){$("highlight").scrollTop=editor.scrollTop;$("highlight").scrollLeft=editor.scrollLeft;position();return;}
  const out=$("highlight");out.replaceChildren();
  const rx=/(%[^\n]*|\\[a-zA-Z@]+|[{}])/g;let last=0;
- for(const m of editor.value.matchAll(rx)){out.append(document.createTextNode(editor.value.slice(last,m.index)));const span=document.createElement("span");span.className=m[0][0]==="%"?"tex-comment":m[0][0]==="\\"?"tex-command":"tex-brace";span.textContent=m[0];out.append(span);last=m.index+m[0].length;}
- out.append(document.createTextNode(editor.value.slice(last)+"\n"));out.scrollTop=editor.scrollTop;out.scrollLeft=editor.scrollLeft;
+ for(const m of source.matchAll(rx)){out.append(document.createTextNode(source.slice(last,m.index)));const span=document.createElement("span");span.className=m[0][0]==="%"?"tex-comment":m[0][0]==="\\"?"tex-command":"tex-brace";span.textContent=m[0];out.append(span);last=m.index+m[0].length;}
+ out.append(document.createTextNode(source.slice(last)+"\n"));out.scrollTop=editor.scrollTop;out.scrollLeft=editor.scrollLeft;
  const outline=$("outline");outline.replaceChildren();
- for(const m of editor.value.matchAll(/\\(?:section|subsection|subsubsection)\*?\{([^}]+)\}/g)){const b=document.createElement("button");b.textContent=m[1];b.onclick=()=>{editor.focus();editor.setSelectionRange(m.index,m.index+m[0].length);};outline.append(b);}
+ for(const m of source.matchAll(/\\(?:section|subsection|subsubsection)\*?\{([^}]+)\}/g)){const b=document.createElement("button");b.textContent=m[1];b.onclick=()=>{editor.focus();editor.setSelectionRange(m.index,m.index+m[0].length);};outline.append(b);}
+ renderedSource=source;
  position();
 }
-function position(){const p=editor.value.slice(0,editor.selectionStart).split("\n");$("position").textContent="Ln "+p.length+", Col "+(p.at(-1).length+1)+" · "+editor.value.trim().split(/\s+/).filter(Boolean).length+" words (source)";}
+function position(){const source=editor.value;if(countedSource!==source){sourceWords=source.trim().split(/\s+/).filter(Boolean).length;countedSource=source;}const p=source.slice(0,editor.selectionStart).split("\n");$("position").textContent="Ln "+p.length+", Col "+(p.at(-1).length+1)+" · "+sourceWords+" words (source)";}
 editor.addEventListener("scroll",()=>{$("highlight").scrollTop=editor.scrollTop;$("highlight").scrollLeft=editor.scrollLeft;});
 editor.addEventListener("click",position);editor.addEventListener("keyup",position);
 editor.addEventListener("keydown",e=>{if(e.key==="Tab"&&!e.shiftKey&&!busy){e.preventDefault();insert("  ");}});
