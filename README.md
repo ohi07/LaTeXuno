@@ -147,6 +147,18 @@ Last reviewed: 1 January 2027. These are proposed release milestones, not fixed 
 | 9. Self-hosting | Design isolated compilation, authenticated project access, quotas and secure storage before any internet-facing deployment. Current server is trusted-local only. |
 | 10. Desktop installers | Continue platform/release validation in #19, real-TeX CI in #26 and workflow QA in #27. |
 
+### Optional Android and cloud roadmap (proposed)
+
+| Phase | Scope | Community task |
+| --- | --- | --- |
+| Responsiveness first | Measure large-project typing, outline refresh, scrolling and PDF preview; keep offline autosave and recovery reliable. | [#40](https://github.com/ohi07/LaTeXuno/issues/40) |
+| Adaptive editor | Tablet landscape source/PDF panes; portrait and large-phone navigation; touch, external keyboard, IME and split-screen QA. | [#39](https://github.com/ohi07/LaTeXuno/issues/39) |
+| Android feasibility | Investigate an offline app with app-private projects and system file-picker import/export; assess on-device TeX, fonts, package licensing, and PDF rendering separately. No Android APK or local compilation support is promised yet. | [#39](https://github.com/ohi07/LaTeXuno/issues/39) |
+| User-owned cloud (optional) | Review versioned backups to existing synced folders ([#37](https://github.com/ohi07/LaTeXuno/pull/37)); investigate direct provider connection, private-by-default folder permissions, conflict protection and explicit log inclusion. No LaTeXuno-operated storage or mandatory login. | [#38](https://github.com/ohi07/LaTeXuno/issues/38) |
+| Stable release | Preserve desktop compatibility, resolve release-blocking issues, verify actual student workflows and document support limits. | [#19](https://github.com/ohi07/LaTeXuno/issues/19), [#27](https://github.com/ohi07/LaTeXuno/issues/27) |
+
+Android, cloud sync and collaboration are optional extensions, not release prerequisites for a dependable free local desktop application. Mobile developers, UI/accessibility contributors, TeX specialists and tablet testers are welcome to claim a small task and submit evidence or a focused PR. Never expose the current trusted-local server to the Internet to access it from a phone.
+
 ### Student pilot priorities for contributors
 
 - Test setup and the course starter on each OS; report failures without sharing private coursework ([#27](https://github.com/ohi07/LaTeXuno/issues/27)).
