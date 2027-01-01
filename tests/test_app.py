@@ -3,6 +3,7 @@
 import tempfile
 import unittest
 from pathlib import Path
+import os
 import shutil
 import io
 import zipfile
@@ -190,7 +191,7 @@ class WorkspaceTests(unittest.TestCase):
             server.server_close()
             thread.join(timeout=5)
 
-    @unittest.skipUnless(shutil.which("latexmk") and shutil.which("pdflatex"),"TeX tools not available")
+    @unittest.skipUnless(not os.environ.get("LATEXUNO_FAST_TESTS") and shutil.which("latexmk") and shutil.which("pdflatex"),"TeX tools not available")
     def test_custom_entrypoint(self):
         with tempfile.TemporaryDirectory() as t:
             p=Path(t)
@@ -199,7 +200,7 @@ class WorkspaceTests(unittest.TestCase):
             self.assertTrue(result["ok"],result["log"])
             self.assertTrue((p/".preview.pdf").exists())
 
-    @unittest.skipUnless(shutil.which("latexmk") and shutil.which("pdflatex"),"TeX tools not available")
+    @unittest.skipUnless(not os.environ.get("LATEXUNO_FAST_TESTS") and shutil.which("latexmk") and shutil.which("pdflatex"),"TeX tools not available")
     def test_real_compile(self):
         with tempfile.TemporaryDirectory() as t:
             p=Path(t)
