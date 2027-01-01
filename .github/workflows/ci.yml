@@ -18,5 +18,31 @@ jobs:
         with:
           node-version: '22'
       - run: python -m unittest discover -s tests -v
+        env:
+          LATEXUNO_FAST_TESTS: "1"
       - run: node --check web/app.js
       - run: python packaging/verify.py
+      - run: python portable.py --self-test package-smoke-result.txt
+
+  real-tex:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install TeX Live build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends latexmk texlive-latex-base texlive-latex-recommended texlive-latex-extra texlive-fonts-recommended texlive-publishers
+      - name: Inspect format and run authoritative minimum PDF probe
+        run: |
+          pdflatex --version
+          latexmk -v
+          kpsewhich -progname=pdflatex -engine=pdftex pdflatex.fmt || echo "Format lookup inconclusive; actual PDF probe decides."
+          python -c 'import doctor; result=doctor.smoke_build("pdflatex"); print(result); assert result["status"] == "pass", result["detail"]'
+      - name: Compile real starter projects
+        env:
+          LATEXUNO_REAL_TEX: "1"
+        run: python -m unittest discover -s tests -v
