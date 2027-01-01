@@ -122,3 +122,27 @@ class BuildUITests(unittest.TestCase):
         self.assertEqual(data["recovered"]["calls"], ["/api/compile"])
         self.assertIn("/api/pdf?", data["recovered"]["preview"])
         self.assertEqual(data["recovered"]["note"], "")
+
+    def test_editor_avoids_rebuilding_unchanged_source(self):
+        script = NODE_SCRIPT.split("const result = {};")[0] + r"""
+(async()=>{
+ await new Promise(setImmediate);
+ document.createTextNode = s=>({textContent:s});
+ run("editor.value='\\\\section{First}\\nTwo words';editor.selectionStart=0;refreshEditor();");
+ const first=els.highlight.children, outline=els.outline.children;
+ run("editor.selectionStart=3;refreshEditor();position();");
+ const cached=first===els.highlight.children && outline===els.outline.children;
+ const position=els.position.textContent;
+ run("editor.value='\\\\section{Second}\\nMore test words';refreshEditor();");
+ process.stdout.write(JSON.stringify({cached,position,updated:els.highlight.children!==first,outline:els.outline.children[0].textContent,words:els.position.textContent}));
+})().catch(e=>{console.error(e);process.exitCode=1;});
+"""
+        proc = subprocess.run(["node", "-e", script, "--", str(ROOT / "web" / "app.js")], capture_output=True, text=True, timeout=30)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        data = json.loads(proc.stdout)
+        self.assertTrue(data["cached"])
+        self.assertIn("Col 4", data["position"])
+        self.assertIn("3 words", data["position"])
+        self.assertTrue(data["updated"])
+        self.assertEqual(data["outline"], "Second")
+        self.assertIn("4 words", data["words"])
