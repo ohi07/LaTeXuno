@@ -106,6 +106,14 @@ This is a trusted-local-project prototype, not a production server. Do not expos
 
 ## Development
 
+The fast unit matrix explicitly skips real TeX builds (`LATEXUNO_FAST_TESTS=1`).
+A separate Linux real-TeX job installs TeX Live, checks formats with the engine
+name, requires an actual minimal PDF, and runs core assignment/research/dissertation,
+poster and slide starter builds; publisher class cases report skips if their optional
+class is unavailable. Run `LATEXUNO_REAL_TEX=1 python -m unittest discover -s tests -v`
+on a complete TeX installation (POSIX shell). These are development checks, not
+a guarantee that a publisher submission meets its formatting rules.
+
 ```sh
 python -m unittest discover -s tests -v
 ```
@@ -146,6 +154,13 @@ Last reviewed: 1 January 2027. These are proposed release milestones, not fixed 
 | 8. Review and collaboration | Local line comments and whole-file revision tracking implemented; per-hunk review, durable anchors, portable review metadata and multi-user collaboration remain. |
 | 9. Self-hosting | Design isolated compilation, authenticated project access, quotas and secure storage before any internet-facing deployment. Current server is trusted-local only. |
 | 10. Desktop installers | Continue platform/release validation in #19, real-TeX CI in #26 and workflow QA in #27. |
+
+### Current responsiveness and academic reliability work (in review)
+
+- Large source files over 24,000 UTF-16 code units enter a clearly labelled plain-text editing mode; cursor tracking uses cached line starts, and the outline is limited to 200 headings. Saving and compilation use the unchanged source. Smaller files retain highlighting.
+- Compact viewports have Files / Source / PDF navigation; wide viewports retain a split view with collapsible files. Real touch, rotation, IME and native desktop checks remain open.
+- Course starters have student/institution placeholders and original academic writing guidance; general research starters defer bibliography commands until citations are added. The expanded package smoke test checks saved source and ZIP export.
+- Thanks to Ahmad Khan for the changed-source profiling and engine-qualified format lookup suggestions, and Sarvesh M and Vinil Naik for the initial Android editing/ZIP and side-by-side feedback in [community discussion #217055](https://github.com/orgs/community/discussions/217055) and [CI discussion #216986](https://github.com/orgs/community/discussions/216986). Reviewer measurements are not independently reproduced yet.
 
 ### Optional Android and cloud roadmap (proposed)
 
