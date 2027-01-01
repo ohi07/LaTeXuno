@@ -90,6 +90,8 @@ Doctor never builds the user's project or enables shell escape. Its optional **T
 
 Thanks to [easycvbd](https://github.com/easycvbd) for suggesting these multilingual checks in [discussion #216425](https://github.com/orgs/community/discussions/216425).
 
+The [Bangla shaping QA fixture](docs/qa/bangla/README.md) preserves @easycvbd's fictional paragraph from [issue #8](https://github.com/ohi07/LaTeXuno/issues/8#issuecomment-8273033553), with a real XeLaTeX preview, deliberate missing-glyph control and reproducible visual checklist. LuaLaTeX and wider platform verification remain open.
+
 Its checks are advisory and intentionally do not evaluate arbitrary TeX macros, custom search paths or all package dependencies. Actual build errors remain authoritative. A successful report does not guarantee a successful PDF build.
 
 Community feedback: [GitHub discussion #216425](https://github.com/orgs/community/discussions/216425), with thanks to aaas72, trippiez, ShashankS1011 and Zakariaa-Adli.
