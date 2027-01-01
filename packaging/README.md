@@ -14,3 +14,14 @@ For browser fallback: `python app.py`. No Python packages required for browser m
 ## Download portable packages
 
 Open the repository's Actions tab, select a successful Desktop packages run, and download the artifact for your OS. Extract the artifact and the contained archive, keep the entire LaTeXuno directory together, then launch LaTeXuno.exe (Windows) or ./LaTeXuno (macOS/Linux). The portable builds open your default browser and do not require a separate Python installation. TeX Live/MiKTeX and optional Git are still external. These are unsigned alpha builds, not native GUI installers. GitHub Actions artifacts expire after 30 days.
+
+## Package acceptance checks
+
+Run `python portable.py --self-test path-to-result.txt` from source, or use the same
+`--self-test path-to-result.txt` argument on the packaged executable. A successful test
+writes PASS after serving all editor scripts, creating a course project, saving an
+edited source file and checking that the exported ZIP contains that exact edit.
+The test uses a temporary workspace, requires no TeX distribution, and does not open a GUI.
+A package still needs real desktop checks for window launch, native PDF rendering, TeX compilation,
+keyboard navigation, and import/export on each target OS. The fast CI matrix runs the
+source smoke check; the package workflow must run the packaged smoke check separately.
