@@ -15,6 +15,7 @@ import shutil
 import subprocess
 import tempfile
 import threading
+from datetime import datetime, timezone
 import webbrowser
 import zipfile
 import research
@@ -27,6 +28,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlsplit, parse_qs
 
 ROOT = Path.home() / "LaTeXuno"
+BACKUP_DIR = None
 WEB = Path(__file__).parent / "web"
 TOKEN = secrets.token_urlsafe(32)
 LOCK = threading.RLock()
@@ -104,6 +106,89 @@ def import_zip(name, data):
                 raise ValueError("Archive contains no supported TeX files")
             staging.rename(dest)
     return {"ok": True, "skipped": skipped}
+
+BACKUP_MAX_FILES = 2000
+BACKUP_MAX_EXPANDED = 100_000_000
+BACKUP_MAX_ZIP = 21_000_000
+
+def backup_destination():
+    """Only the operator's launch-time folder is allowed; never an API path."""
+    if BACKUP_DIR is None:
+        raise ValueError("No backup folder configured. Start LaTeXuno with --backup-dir PATH.")
+    try:
+        dest = BACKUP_DIR.resolve(strict=True)
+        workspace = ROOT.resolve()
+        if not dest.is_dir():
+            raise OSError("Not a directory")
+    except (OSError, RuntimeError):
+        raise ValueError("Backup folder is unavailable. Check the folder and sync client, then retry.") from None
+    if dest.is_relative_to(workspace) or workspace.is_relative_to(dest):
+        raise ValueError("Choose a backup folder separate from your project workspace.")
+    return dest
+
+def backup_project(p):
+    """Create a restorable, versioned source ZIP; never overwrite an older copy.
+
+    Called while LOCK is held. The operator-selected folder must already exist.
+    No cloud credentials, network calls, generated preview or private review metadata.
+    """
+    dest = backup_destination()
+    names = files(p)
+    if not any(name.endswith(".tex") for name in names):
+        raise ValueError("A backup needs at least one supported .tex source file.")
+    if len(names) > BACKUP_MAX_FILES:
+        raise ValueError("Project exceeds the 2,000-file ZIP import limit. Back up the project folder manually.")
+    seen = set()
+    total = 0
+    # A disk-backed temporary file bounds memory; read at most the import budget,
+    # including if an externally edited file grows while being copied.
+    try:
+        with tempfile.TemporaryFile() as archive:
+            with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as z:
+                for name in names:
+                    key = name.casefold()
+                    if key in seen:
+                        raise ValueError("Project has conflicting filename cases. Rename the duplicates before backing up.")
+                    seen.add(key)
+                    source = safe(p, name)
+                    with source.open("rb") as f, z.open(name, "w") as out:
+                        while True:
+                            chunk = f.read(64 * 1024)
+                            if not chunk:
+                                break
+                            total += len(chunk)
+                            if total > BACKUP_MAX_EXPANDED:
+                                raise ValueError("Project exceeds the 100 MB ZIP import limit. Back up the project folder manually.")
+                            out.write(chunk)
+            if archive.tell() > BACKUP_MAX_ZIP:
+                raise ValueError("Backup exceeds the 21 MB ZIP import limit. Back up the project folder manually.")
+            archive.seek(0)
+            # Reserve a new folder exclusively, so even backups created at the
+            # same instant on different processes do not replace earlier ones.
+            stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+            for _ in range(5):
+                # Truncate the display portion to keep paths manageable.
+                label = f"{p.name[:60]}-{stamp}-{secrets.token_hex(6)}"
+                snapshot = dest / label
+                try:
+                    snapshot.mkdir()
+                    break
+                except FileExistsError:
+                    continue
+            else:
+                raise ValueError("Could not reserve a unique backup name. Try again.")
+            try:
+                atomic_write(snapshot / "source.zip", archive.read())
+            except BaseException:
+                # Only remove our own empty reservation; never remove prior backups.
+                try:
+                    snapshot.rmdir()
+                except OSError:
+                    pass
+                raise
+            return {"ok": True, "file": label + "/source.zip", "files": len(names)}
+    except OSError:
+        raise ValueError("Could not write the backup. Check folder access, available space and the sync client; your project is unchanged.") from None
 
 ENGINES = {"pdflatex": ("-pdf", "-pdflatex"), "xelatex": ("-xelatex", "-xelatex"), "lualatex": ("-lualatex", "-lualatex")}
 
@@ -296,6 +381,8 @@ class Handler(BaseHTTPRequestHandler):
             with LOCK:
                 if u.path == "/api/compilers":
                     return self.send(compiler_status())
+                if u.path == "/api/backup-info":
+                    return self.send({"configured": BACKUP_DIR is not None, "folder": str(BACKUP_DIR) if BACKUP_DIR is not None else ""})
                 if u.path == "/api/projects":
                     return self.send(sorted(x.name for x in ROOT.iterdir() if x.is_dir() and not x.is_symlink()))
                 p = project(q["project"])
@@ -383,6 +470,8 @@ class Handler(BaseHTTPRequestHandler):
                 if self.path == "/api/import":
                     return self.send(import_zip(b["project"], base64.b64decode(b["data"], validate=True)))
                 p = project(b["project"])
+                if self.path == "/api/backup":
+                    return self.send(backup_project(p))
                 if self.path == "/api/review":
                     name = b["file"]
                     path = safe(p,name)
@@ -505,13 +594,15 @@ class Handler(BaseHTTPRequestHandler):
             self.send({"error":str(e)},status=400)
 
 def main():
-    global ROOT
+    global ROOT, BACKUP_DIR
     parser = argparse.ArgumentParser()
     parser.add_argument("--workspace",type=Path,default=ROOT)
+    parser.add_argument("--backup-dir", type=Path, help="Existing separate local or synced folder for optional source ZIP backups")
     parser.add_argument("--port",type=int,default=8765)
     parser.add_argument("--no-browser",action="store_true")
     args = parser.parse_args()
     ROOT = args.workspace.resolve()
+    BACKUP_DIR = args.backup_dir.expanduser().absolute() if args.backup_dir else None
     ROOT.mkdir(parents=True,exist_ok=True)
     server = ThreadingHTTPServer(("127.0.0.1",args.port),Handler)
     url = f"http://127.0.0.1:{server.server_port}"
