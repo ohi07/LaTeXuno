@@ -28,6 +28,21 @@ Linux x86_64, XeTeX 0.999996 (TeX Live 2025/dev/Debian), Noto Serif Bengali regu
 - Negative control (Latin Modern Roman as Bangla font): PDF produced despite 355 missing-character warnings. A successful build alone is not evidence of correct rendering.
 - LuaLaTeX: blocked here because `luaotfload-main` was unavailable; no PDF generated. Test on a complete installation.
 
-![XeLaTeX rendering of the fictional sample](xe-preview.png)
+### Enlarged visual review
+
+Thanks to [@easycvbd](https://github.com/easycvbd) for pointing out that the full-page thumbnail is too small for visual review in [issue #8](https://github.com/ohi07/LaTeXuno/issues/8#issuecomment-8273237376). The following images are direct 360-dpi cropped renders of the same XeLaTeX PDF, not recreated or retouched text. Open the PNGs at full size to inspect individual marks.
+
+![Enlarged narrow justified paragraph](xe-paragraph-detail.png)
+
+![Enlarged targeted conjuncts, vowel signs and ten Bengali digits](xe-conjunct-detail.png)
+
+[Full-page preview](xe-preview.png). To reproduce these crops with Poppler after building the fixture:
+
+```sh
+pdftoppm -f 1 -l 1 -r 360 -x 325 -y 860 -W 1000 -H 470 -png -singlefile bangla-shaping.pdf xe-paragraph-detail
+pdftoppm -f 1 -l 1 -r 360 -x 325 -y 1475 -W 970 -H 135 -png -singlefile bangla-shaping.pdf xe-conjunct-detail
+```
+
+These coordinates correspond to the original XeLaTeX output; adjust the crop if fonts or layout differ on another installation.
 
 Please report OS, distribution, compiler version, font/version, warnings and a screenshot of the fictional sample in #8. A passing check only covers this fixture and these fonts; Arabic, Devanagari, platform coverage and complete project's shaping remain separate tests.
